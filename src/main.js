@@ -2,7 +2,7 @@ import './style.css';
 import { Store } from './ui/store.js';
 import { Viewport } from './ui/viewport.js';
 import { Timeline } from './ui/timeline.js';
-import { Outliner, Properties, ActionPanel, TopBar, Transport, jumpKey, deleteKeys } from './ui/panels.js';
+import { Outliner, Properties, ActionPanel, TopBar, Transport, jumpKey, deleteKeys, copyPose } from './ui/panels.js';
 
 const $ = (id) => document.getElementById(id);
 const store = new Store();
@@ -45,7 +45,8 @@ window.addEventListener('keydown', (e) => {
   const handled = () => e.preventDefault();
   if (ctrl && k.toLowerCase() === 'z') { handled(); return e.shiftKey ? s.redo() : s.undo(); }
   if (ctrl && k.toLowerCase() === 'y') { handled(); return s.redo(); }
-  if (ctrl && k.toLowerCase() === 'c') { handled(); s.copyPose(); return s.emit('sel'); }
+  if (ctrl && k.toLowerCase() === 'c') { handled(); return copyPose(s); }
+  if (e.altKey && e.code === 'KeyC') { handled(); return copyPose(s, true); }
   if (ctrl && k.toLowerCase() === 'v') { handled(); return s.pastePose(e.shiftKey); }
   if (ctrl) return;
   switch (k) {

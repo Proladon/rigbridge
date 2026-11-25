@@ -24,9 +24,10 @@ export class Timeline {
   fx(f) { const [a, b] = this.range; return 12 + ((f - a) / (b - a)) * (this.c.clientWidth - 24); }
   xf(x) { const [a, b] = this.range; return a + ((x - 12) / (this.c.clientWidth - 24)) * (b - a); }
   rows() {
-    const s = this.store;
+    const s = this.store, t = s.targetBones();
+    const label = !t ? '（未選骨頭）' : s.selIK ? `IK ${s.selIK}` : t.length > 1 ? `${s.sel} +${t.length - 1}` : t[0];
     return [
-      { y: MARK + RULER + 4, label: s.sel ? s.sel : '（未選骨頭）', bones: s.sel ? [s.sel] : [], frames: s.sel ? keyFrames(s.action, s.sel) : [] },
+      { y: MARK + RULER + 4, label, bones: t ?? [], frames: t ? keyFrames(s.action, t) : [] },
       { y: MARK + RULER + 4 + ROW, label: '全部骨頭', bones: null, frames: keyFrames(s.action) },
     ];
   }

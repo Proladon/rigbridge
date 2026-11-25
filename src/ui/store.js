@@ -2,7 +2,7 @@
 import { newProject } from '../core/project.js';
 import { toFile, fromFile } from '../core/format.js';
 import { evaluatePose, keyPose, curve, normFrame, insertKey } from '../core/anim.js';
-import { getBone, mirrorName } from '../core/rig.js';
+import { getBone, mirrorName, descendants } from '../core/rig.js';
 import { zeroCh, mirrorPose } from '../core/pose.js';
 
 const LS_KEY = 'rigbridge.project.v1';
@@ -20,7 +20,8 @@ export class Store {
   constructor() {
     this.project = loadSaved() || newProject('humanoid');
     this.mode = 'pose'; // 'pose' | 'rig'
-    this.sel = null; // selected bone
+    this.sel = null; // active bone: gizmo + properties
+    this.selMore = new Set(); // other selected bones (Shift+click, pose mode); never contains `sel`
     this.selIK = null; // selected IK chain (pose mode target)
     this.rigHandle = 'tail'; // rig mode: which end of the bone the gizmo moves
     this.actionIdx = 0;
@@ -67,6 +68,7 @@ export class Store {
     this.project = st.project;
     this.actionIdx = Math.min(st.actionIdx, this.project.actions.length - 1);
     if (this.sel && !getBone(this.rig, this.sel)) this.sel = null;
+    this.selMore = new Set(this.sel ? [...this.selMore].filter((n) => getBone(this.rig, n)) : []);
     if (this.selIK && !this.rig.ik.find((c) => c.name === this.selIK)) this.selIK = null;
     this.refreshPose();
     this.emit('rig', 'anim', 'action', 'pose', 'sel');
@@ -96,19 +98,36 @@ export class Store {
     this.project = project;
     this.actionIdx = 0;
     this.sel = this.selIK = null;
+    this.selMore = new Set();
     this.frame = this.action.start;
     this.refreshPose();
     this.emit('rig', 'anim', 'action', 'pose', 'sel', 'frame', 'project');
   }
-  select(bone, ik = null) {
-    this.sel = bone;
-    this.selIK = ik;
+  /** `add` (Shift+click, pose mode) works like Blender: adds the bone and makes it active; Shift+click on the active bone deselects it. */
+  select(bone, ik = null, add = false) {
+    if (add && bone && this.mode === 'pose') {
+      const others = [...this.selMore, this.sel].filter((n) => n && n !== bone);
+      this.sel = bone === this.sel ? others.pop() ?? null : bone;
+      this.selMore = new Set(others);
+      this.selIK = null;
+    } else {
+      this.sel = bone;
+      this.selIK = ik;
+      this.selMore = new Set();
+    }
     if (bone && this.mode === 'rig') this.rigHandle = 'tail';
     this.emit('sel');
+  }
+  /** Bones the selection acts on (copy, key, delete, interpolation): the IK chain, the selected bones, or null = whole body. */
+  targetBones() {
+    const chain = this.selIK && this.rig.ik.find((c) => c.name === this.selIK);
+    const names = chain ? [chain.upper, chain.lower, chain.end] : this.sel ? [...this.selMore, this.sel] : null;
+    return names && names.filter((n) => getBone(this.rig, n));
   }
   setMode(mode) {
     this.mode = mode;
     this.selIK = null;
+    this.selMore = new Set();
     this.playing = false;
     this.emit('mode', 'sel', 'pose');
   }
@@ -157,13 +176,18 @@ export class Store {
   }
 
   keySelected(all = false) {
-    const bones = all || !this.sel ? this.rig.bones.map((b) => b.name) : [this.sel];
+    const bones = (!all && this.targetBones()) || this.rig.bones.map((b) => b.name);
     this.commit(() => this.keyBones(bones), 'anim');
   }
 
-  copyPose() {
-    const names = this.sel ? [this.sel] : this.rig.bones.map((b) => b.name);
+  /** Copy the selected bones / IK chain (optionally with all their children), or the whole body when nothing is selected. Returns the copied names. */
+  copyPose(withChildren = false) {
+    const rig = this.rig, roots = this.targetBones();
+    const names = roots
+      ? [...new Set(roots.flatMap((n) => (withChildren ? [n, ...descendants(rig, n)] : [n])))].filter((n) => getBone(rig, n))
+      : rig.bones.map((b) => b.name);
     this.clipboard = Object.fromEntries(names.map((n) => [n, structuredClone(this.ch(n))]));
+    return names;
   }
   pastePose(mirror = false) {
     if (!this.clipboard) return;
