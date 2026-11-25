@@ -15,7 +15,7 @@ pnpm install
 pnpm dev
 ```
 
-打開終端機顯示的網址（預設 http://localhost:5173）。專案會自動存在瀏覽器裡；正式保存請用「匯出 JSON」。
+打開 http://localhost:5391（固定 port，被占用時會直接報錯而不是換 port）。專案會自動存在瀏覽器裡；正式保存請用「匯出 JSON」。
 
 ## 基本操作
 
