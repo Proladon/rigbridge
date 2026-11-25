@@ -90,6 +90,7 @@ input[type="checkbox"] { accent-color: var(--accent); }
 .tree-row { text-align: left; background: none; border: 0; border-radius: 4px; padding: 2px 8px; color: var(--text); overflow: hidden; text-overflow: ellipsis; }
 .tree-row:hover { background: var(--panel-2); }
 .tree-row.active { background: #3a2c17; color: var(--accent-2); }
+.tree-row.picked { background: #2a2219; color: #c9732a; }
 .tree-row.dim { color: var(--muted); }
 .tree-row small { color: var(--muted); }
 

@@ -49,10 +49,10 @@ export function forEachCurve(action, fn) {
 }
 
 /** Sorted unique key frames (of one bone, or all bones). Loop actions also show the closing key at `end`. */
-export function keyFrames(action, bone = null) {
+export function keyFrames(action, bones = null) {
   const s = new Set();
   forEachCurve(action, (keys, b) => {
-    if (bone && b !== bone) return;
+    if (bones && !bones.includes(b)) return;
     for (const k of keys) s.add(k.f);
   });
   if (action.loop && s.size) s.add(action.end);

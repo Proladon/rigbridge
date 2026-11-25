@@ -37,17 +37,17 @@ const dirZh = (v) => DIR_ZH.map(([d, l]) => [v.dot(new Vector3(...d)), l]).filte
 export class Outliner extends Panel {
   structure() {
     const s = this.store;
-    return [s.mode, s.sel, s.selIK, boneNames(s.rig), s.rig.ik.map((c) => c.name).join()].join('#');
+    return [s.mode, s.sel, [...s.selMore], s.selIK, boneNames(s.rig), s.rig.ik.map((c) => c.name).join()].join('#');
   }
   render() {
     const s = this.store, rig = s.rig;
     const rows = [];
     const walk = (b, depth) => {
       rows.push(h('button', {
-        class: 'tree-row' + (b.name === s.sel ? ' active' : '') + (b.deform ? '' : ' dim'),
+        class: 'tree-row' + (b.name === s.sel ? ' active' : s.selMore.has(b.name) ? ' picked' : '') + (b.deform ? '' : ' dim'),
         style: `padding-left:${8 + depth * 12}px`,
         title: b.deform ? '' : '非變形骨（控制用）',
-        onclick: () => s.select(b.name),
+        onclick: (e) => s.select(b.name, null, e.shiftKey),
       }, b.connect ? '└ ' : '· ', b.name));
       childrenOf(rig, b.name).forEach((c) => walk(c, depth + 1));
     };
@@ -66,6 +66,7 @@ const HELP = {
   pose: [
     h('b', {}, '動畫模式'), h('br'),
     '點骨頭→拖 gizmo 擺姿勢；黃色方塊＝IK 末端', h('br'),
+    'Shift+點 多選（複製/關鍵/刪除套用全部）', h('br'),
     'R 旋轉 · G 移動 · Q 切換 local/world', h('br'),
     'I 插入關鍵 · Shift+I 全身 · Del 刪除', h('br'),
     'Space 播放 · ←→ 影格 · ↑↓ 跳關鍵', h('br'),
@@ -85,7 +86,7 @@ const HELP = {
 export class Properties extends Panel {
   structure() {
     const s = this.store, b = s.sel && getBone(s.rig, s.sel);
-    return [s.mode, s.sel, s.selIK, boneNames(s.rig), b && [b.connect, JSON.stringify(b.display)],
+    return [s.mode, s.sel, s.selMore.size, s.selIK, boneNames(s.rig), b && [b.connect, JSON.stringify(b.display)],
       JSON.stringify(s.rig.ik.map((c) => [c.name, c.pin, c.pinOn])), s.rig.camera?.bone].join('#');
   }
   render(f) {
@@ -106,6 +107,7 @@ export class Properties extends Panel {
     return [
       section(name,
         h('p', { class: 'muted' }, `父骨：${b.parent ?? '（無）'}`),
+        s.selMore.size ? h('p', { class: 'hint' }, `另選了 ${s.selMore.size} 根骨頭：gizmo 與數值只改這根；複製、I、Del 套用全部。`) : null,
         h('h4', {}, '旋轉 (°, Blender XYZ, 相對靜止姿勢)'),
         h('p', { class: 'hint' }, hint),
         ...[0, 1, 2].map((i) => f.num('XYZ'[i], () => s.ch(name).rot[i] * RAD, edit((v) => { s.ch(name).rot[i] = v * DEG; }), { step: 0.5, digits: 2, slider: [-180, 180] })),
@@ -406,7 +408,8 @@ export class Transport extends Panel {
     const s = this.store;
     const tog = (label, on, fn, title) => h('button', { class: 'toggle' + (on ? ' on' : ''), onclick: fn, title }, label);
     const interpNow = () => {
-      for (const ch of Object.entries(s.action.channels).filter(([b]) => !s.sel || b === s.sel).map(([, c]) => c)) {
+      const t = s.targetBones();
+      for (const ch of Object.entries(s.action.channels).filter(([b]) => !t || t.includes(b)).map(([, c]) => c)) {
         for (const keys of [...ch.rot, ...ch.loc]) {
           const k = keys.find((x) => x.f === normFrame(s.action, s.frame));
           if (k) return k.i;
@@ -423,10 +426,11 @@ export class Transport extends Panel {
       btn('插入關鍵', () => s.keySelected(), { title: '選取骨頭（沒選則全身）I' }),
       btn('全身關鍵', () => s.keySelected(true), { title: 'Shift+I' }),
       btn('刪除關鍵', () => deleteKeys(s), { title: 'Delete' }),
-      f.select('', [['', '插值…'], ...INTERPS.map((i) => [i, i])], interpNow, (v) => { if (v) s.commit(() => setInterpAt(s.action, s.frame, v, s.sel ? [s.sel] : null), 'anim'); }),
+      f.select('', [['', '插值…'], ...INTERPS.map((i) => [i, i])], interpNow, (v) => { if (v) s.commit(() => setInterpAt(s.action, s.frame, v, s.targetBones()), 'anim'); }),
       tog('自動關鍵', s.autoKey, () => { s.autoKey = !s.autoKey; s.emit('sel'); }, '改動姿勢時自動插入關鍵影格'),
       h('span', { class: 'sep' }),
-      btn('複製姿勢', () => { s.copyPose(); toast(s.sel ? `已複製 ${s.sel}` : '已複製全身姿勢'); s.emit('sel'); }, { title: 'Ctrl+C（沒選骨頭＝全身）' }),
+      btn('複製姿勢', () => copyPose(s), { title: 'Ctrl+C：選取的骨頭或 IK 鏈（沒選＝全身）' }),
+      btn('複製含子骨', () => copyPose(s, true), { title: 'Alt+C：連同所有子骨，例如手＋手指；選 IK 鏈＝整隻手臂' }),
       btn('貼上', () => s.pastePose(false), { disabled: !s.clipboard, title: 'Ctrl+V' }),
       btn('鏡像貼上', () => s.pastePose(true), { disabled: !s.clipboard, title: 'Ctrl+Shift+V：左右對調，做走路後半段很方便' }),
       h('span', { class: 'sep' }),
@@ -438,11 +442,19 @@ export class Transport extends Panel {
 }
 
 export function jumpKey(s, dir) {
-  const frames = keyFrames(s.action, s.sel);
+  const frames = keyFrames(s.action, s.targetBones());
   const f = dir > 0 ? frames.find((x) => x > s.frame) : [...frames].reverse().find((x) => x < s.frame);
   if (f !== undefined) s.setFrame(f);
 }
 
+export function copyPose(s, withChildren = false) {
+  const names = s.copyPose(withChildren);
+  const what = !s.targetBones() ? '全身姿勢'
+    : names.length === 1 ? names[0] : `${s.selIK ? `IK ${s.selIK}，` : ''}${names.length} 根骨頭`;
+  toast(`已複製 ${what}`);
+  s.emit('sel');
+}
+
 export function deleteKeys(s) {
-  s.commit(() => deleteKeysAt(s.action, s.frame, s.sel ? [s.sel] : null), 'anim');
+  s.commit(() => deleteKeysAt(s.action, s.frame, s.targetBones()), 'anim');
 }

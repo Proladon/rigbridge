@@ -8,7 +8,7 @@ import { computeWorld, PoseCtx } from '../core/pose.js';
 import { restMatrices, boneLength, getBone, isAncestorOrSelf, validateChain, setHead, setTail } from '../core/rig.js';
 
 const COLORS = {
-  bone: 0x93a4bb, boneL: 0x7fb4e8, boneR: 0xe89a8f, sel: 0xffa94d, chain: 0xf3d36b,
+  bone: 0x93a4bb, boneL: 0x7fb4e8, boneR: 0xe89a8f, sel: 0xffa94d, selMore: 0xc9732a,chain: 0xf3d36b,
   body: 0xb8b1a6, gear: 0x4f555d, ik: 0xf3d36b, ikSel: 0xffa94d, handle: 0x9fe3a8,
 };
 
@@ -196,8 +196,9 @@ export class Viewport {
       b.group.matrix.copy(W.get(name));
       b.group.matrixWorldNeedsUpdate = true;
       const inChain = chain && [chain.upper, chain.lower, chain.end].includes(name);
-      b.mat.color.setHex(name === s.sel ? COLORS.sel : inChain ? COLORS.chain : sideColor(name));
-      b.mat.opacity = name === s.sel ? 0.9 : 0.55;
+      const more = s.selMore.has(name);
+      b.mat.color.setHex(name === s.sel ? COLORS.sel : more ? COLORS.selMore : inChain ? COLORS.chain : sideColor(name));
+      b.mat.opacity = name === s.sel ? 0.9 : more ? 0.8 : 0.55;
     }
     for (const h of this.handles) {
       const d = h.userData;
@@ -328,10 +329,10 @@ export class Viewport {
     hits.sort((a, b) => rank[a.object.userData.kind] - rank[b.object.userData.kind] || a.distance - b.distance);
     const s = this.store;
     const hit = hits[0]?.object.userData;
-    if (!hit) return s.select(null);
+    if (!hit) return e.shiftKey ? null : s.select(null);
     if (hit.kind === 'rigHandle') { s.rigHandle = hit.which; s.emit('sel'); }
     else if (hit.kind === 'ik') s.select(null, hit.chain);
-    else s.select(hit.bone);
+    else s.select(hit.bone, null, e.shiftKey);
   }
 
   // ---------- camera / misc ----------
