@@ -8,11 +8,11 @@
 ## 啟動
 
 ```powershell
-npm install
+pnpm install
 ```
 
 ```powershell
-npm run dev
+pnpm dev
 ```
 
 打開終端機顯示的網址（預設 http://localhost:5173）。專案會自動存在瀏覽器裡；正式保存請用「匯出 JSON」。
@@ -70,7 +70,7 @@ rx["export"](r"C:/path/my_rig.rigbridge.json", "Armature")
 App 的曲線計算是照 Blender 的 F-Curve 演算法（auto-clamped 把手、Cycles 循環感知）實作的。下面這個測試會用無介面的 Blender 匯入範例檔，逐半格比對所有骨頭的姿勢矩陣：
 
 ```powershell
-$env:BLENDER = "K:\Applications\Blender 5.2\blender.exe"; npm run verify:blender
+$env:BLENDER = "K:\Applications\Blender 5.2\blender.exe"; pnpm verify:blender
 ```
 
 ## 結構
