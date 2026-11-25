@@ -1,0 +1,84 @@
+# RigBridge
+
+做遊戲用骨架與動作的獨立小工具，匯出 AI agent 看得懂、能在 Blender 裡一比一還原的 JSON。
+
+- **第一人稱 Viewmodel**：相機骨、武器骨、雙臂與手指；手用 IK 鎖在武器握把上，動武器時手自動跟著。右下角是遊戲相機視角預覽。
+- **第三人稱人物**：走路、跑步、跳躍、待機產生器，產生後就是一般的關鍵影格，可直接微調。腳用 IK 固定在地面，蹲下或移動骨盆時腳不會滑。
+
+## 啟動
+
+```powershell
+npm install
+```
+
+```powershell
+npm run dev
+```
+
+打開終端機顯示的網址（預設 http://localhost:5173）。專案會自動存在瀏覽器裡；正式保存請用「匯出 JSON」。
+
+## 基本操作
+
+| 動作 | 方式 |
+| --- | --- |
+| 選骨頭 | 點畫面中的骨頭/身體，或左側列表 |
+| 旋轉 / 移動 | 拖 gizmo；R 旋轉、G 移動、Q 切換 local/world |
+| IK 擺位 | 點黃色方塊拖曳（手、腳末端），上下兩節自動彎曲 |
+| 關鍵影格 | I 插入選取骨、Shift+I 全身、Del 刪除；預設開「自動關鍵」 |
+| 時間軸 | 拖曳刻度跳影格；拖曳菱形改時間；↑↓ 跳到上/下一個關鍵 |
+| 走路後半段 | 複製姿勢 → 到半個循環 → 鏡像貼上（Ctrl+Shift+V） |
+| 手指 | 選 hand 骨，用「手指彎曲」滑桿一次彎整組手指 |
+| 骨架編輯 | Tab 切換；點綠色圓點移動頭/尾，可新增子骨、鏡像 .L/.R、對齊 roll |
+| 參考模型 | 載入 GLB（Blender 預設 glTF 匯出即可）對照骨頭位置 |
+
+## 交給 AI agent 在 Blender 還原
+
+1. 按「匯出 JSON」得到 `xxx.rigbridge.json`，按「Blender 匯入腳本」得到 `rigbridge_import.py`（也在 `blender/` 資料夾）。
+2. 按「複製 AI 指示」，貼給 agent（例如有 Blender MCP 的 Claude），連同兩個檔案路徑。
+3. Agent 在 Blender 執行：
+
+```python
+import runpy
+rb = runpy.run_path(r"C:/path/rigbridge_import.py")
+rb["build"](r"C:/path/xxx.rigbridge.json")
+```
+
+會建立：骨架物件、每個動作（Action + 靜音的 NLA track，方便 FBX/glTF 匯出多個動作）、Viewmodel 的相機。
+
+就算 agent 不用這支腳本，JSON 本身也寫了 `README` 與 `conventions`（座標系、單位、插值、循環設定），每根骨頭附 `rest_axes` 和 `rotation_hints`（例如 `thigh.L` 的 `x+` = 腿往後擺），讓 agent 理解每個數字的意義。
+
+### 已有 Blender 骨架？
+
+用 `blender/rigbridge_export_armature.py` 把現有骨架匯出成 RigBridge 檔，在這裡開啟做動畫，再匯回同一副骨架：
+
+```python
+import runpy
+rx = runpy.run_path(r"C:/path/rigbridge_export_armature.py")
+rx["export"](r"C:/path/my_rig.rigbridge.json", "Armature")
+```
+
+## 檔案格式重點
+
+- Blender armature 空間：Z 朝上、角色面向 -Y、+X 是角色左邊、單位公尺。
+- 骨頭：`head` / `tail` / `roll_deg` 就是 Blender EditBone 的值。
+- 動作：每根骨頭的 `rotation_euler_deg`（Blender XYZ Euler，**度**）與 `location_m`，每個鍵是 `[frame, value]` 或 `[frame, value, "LINEAR"]`。
+- 插值：預設 BEZIER + AUTO_CLAMPED、F-Curve `auto_smoothing = NONE`；循環動作每條曲線加 Cycles modifier，最後一個鍵等於第一個鍵。
+- IK 鏈只是編輯輔助，匯出的關鍵影格是完整的 FK 資料，Blender 不需要 IK 約束。
+
+## 驗證
+
+App 的曲線計算是照 Blender 的 F-Curve 演算法（auto-clamped 把手、Cycles 循環感知）實作的。下面這個測試會用無介面的 Blender 匯入範例檔，逐半格比對所有骨頭的姿勢矩陣：
+
+```powershell
+$env:BLENDER = "K:\Applications\Blender 5.2\blender.exe"; npm run verify:blender
+```
+
+## 結構
+
+```
+src/core/   骨架、動畫曲線、IK、產生器、檔案格式（不依賴 DOM，Node 也能跑）
+src/ui/     three.js 視窗、面板、時間軸
+blender/    Blender 匯入 / 骨架匯出腳本
+samples/    範例匯出檔（人物、Viewmodel）
+tests/      Blender 一致性驗證
+```

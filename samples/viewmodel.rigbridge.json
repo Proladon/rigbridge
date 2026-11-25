@@ -1,0 +1,7207 @@
+{
+ "format": "rigbridge",
+ "version": 1,
+ "generator": "RigBridge 0.1.0",
+ "exported_at": "2026-11-24T16:05:40.037Z",
+ "README": [
+  "RigBridge export: a Blender armature (skeleton) plus keyframed actions, already in Blender coordinates. Nothing needs converting except degrees -> radians.",
+  "FASTEST REBUILD: run the reference importer that ships with RigBridge (blender/rigbridge_import.py) inside Blender: import it with runpy and call build(\"<this file>\"). It creates the armature, all actions (with NLA tracks) and, if present, a camera on the camera bone.",
+  "MANUAL REBUILD (if you write your own script):",
+  "1. Create an armature object at the world origin with identity transform. In EDIT mode create bones in the listed order: edit_bone.head = head, .tail = tail, .roll = radians(roll_deg), then set .parent and .use_connect, .use_deform = deform.",
+  "2. In POSE mode set every pose bone rotation_mode = \"XYZ\".",
+  "3. For each action: create bpy.data.actions.new(name), set use_fake_user, assign it to the armature (Blender 4.4+/5.x: use action.fcurve_ensure_for_datablock(obj, data_path, index=i, group_name=bone)).",
+  "   data_path = pose.bones[\"<bone>\"].rotation_euler (values: radians(degrees in file)) or pose.bones[\"<bone>\"].location (meters as-is); index 0/1/2 = x/y/z.",
+  "4. Every key is [frame, value] or [frame, value, interpolation]. Default interpolation is BEZIER. Set handle_left_type = handle_right_type = \"AUTO_CLAMPED\" on every key and fcurve.auto_smoothing = \"NONE\".",
+  "5. If action.loop is true, add a CYCLES modifier (default settings) to every F-Curve of that action BEFORE calling fcurve.update(); loop curves already end with a closing key equal to the first key.",
+  "6. Then call fcurve.update() so Blender computes the handles. Unkeyed pose channels mean \"rest pose\" (0).",
+  "7. Set scene fps = action.fps and the action frame range to [frame_start, frame_end] (action.use_frame_range = True, action.use_cyclic = loop).",
+  "rest_axes / rotation_hints describe each bone's local axes in the rest pose, so you can reason about what a rotation does (e.g. \"x+\" on thigh.L swings the leg backward).",
+  "ik_chains are authoring helpers only: the keyframes are complete forward-kinematics data, so no IK constraints are needed to reproduce the motion."
+ ],
+ "conventions": {
+  "coordinate_system": "Blender armature space: right-handed, Z up, character faces -Y, +X is the character's LEFT side. Units: meters.",
+  "bones": "head/tail/roll_deg are exactly Blender EditBone.head/.tail/.roll (roll stored in degrees). Bones are listed parents-first.",
+  "rotation": "Pose bone rotation_mode=\"XYZ\" (Blender euler, R = Rz*Ry*Rx), relative to the rest pose, in bone-local axes (local Y points head->tail). Values in DEGREES in this file.",
+  "location": "Pose bone location in bone-local rest axes, meters. Connected bones have no location keys.",
+  "keys": "[frame, value] or [frame, value, \"LINEAR\"|\"CONSTANT\"|\"BEZIER\"]; default BEZIER with AUTO_CLAMPED handles and F-Curve auto_smoothing NONE.",
+  "loop": "loop=true: frame_end is the same pose as frame_start; every curve has keys at both; add a CYCLES F-Curve modifier."
+ },
+ "armature": {
+  "name": "FPS_Viewmodel",
+  "kind": "viewmodel",
+  "bone_count": 40,
+  "bones": [
+   {
+    "name": "root",
+    "parent": null,
+    "head": [
+     0,
+     0,
+     0
+    ],
+    "tail": [
+     0,
+     0.1,
+     0
+    ],
+    "roll_deg": 0,
+    "connect": false,
+    "deform": false,
+    "length": 0.1,
+    "rest_axes": {
+     "x": [
+      1,
+      0,
+      0
+     ],
+     "y": [
+      0,
+      1,
+      0
+     ],
+     "z": [
+      0,
+      0,
+      1
+     ]
+    },
+    "rotation_hints": {
+     "x+": "tail swings toward up (+Z)",
+     "y+": "twist around the bone axis",
+     "z+": "tail swings toward right (-X)"
+    }
+   },
+   {
+    "name": "camera",
+    "parent": "root",
+    "head": [
+     0,
+     0,
+     0
+    ],
+    "tail": [
+     0,
+     -0.1,
+     0
+    ],
+    "roll_deg": 0,
+    "connect": false,
+    "deform": false,
+    "length": 0.1,
+    "rest_axes": {
+     "x": [
+      -1,
+      0,
+      0
+     ],
+     "y": [
+      0,
+      -1,
+      0
+     ],
+     "z": [
+      0,
+      0,
+      1
+     ]
+    },
+    "rotation_hints": {
+     "x+": "tail swings toward up (+Z)",
+     "y+": "twist around the bone axis",
+     "z+": "tail swings toward left (+X)"
+    }
+   },
+   {
+    "name": "weapon",
+    "parent": "root",
+    "head": [
+     -0.12,
+     -0.4,
+     -0.14
+    ],
+    "tail": [
+     -0.12,
+     -0.7,
+     -0.14
+    ],
+    "roll_deg": 0,
+    "connect": false,
+    "deform": true,
+    "length": 0.3,
+    "rest_axes": {
+     "x": [
+      -1,
+      0,
+      0
+     ],
+     "y": [
+      0,
+      -1,
+      0
+     ],
+     "z": [
+      0,
+      0,
+      1
+     ]
+    },
+    "rotation_hints": {
+     "x+": "tail swings toward up (+Z)",
+     "y+": "twist around the bone axis",
+     "z+": "tail swings toward left (+X)"
+    },
+    "display": [
+     {
+      "shape": "box",
+      "w": 0.045,
+      "h": 0.075,
+      "len": 0.62,
+      "offset": [
+       0,
+       0.04,
+       0.045
+      ]
+     },
+     {
+      "shape": "box",
+      "w": 0.032,
+      "h": 0.11,
+      "len": 0.05,
+      "offset": [
+       0,
+       -0.17,
+       -0.03
+      ]
+     }
+    ]
+   },
+   {
+    "name": "magazine",
+    "parent": "weapon",
+    "head": [
+     -0.12,
+     -0.48,
+     -0.15
+    ],
+    "tail": [
+     -0.12,
+     -0.5,
+     -0.28
+    ],
+    "roll_deg": 180,
+    "connect": false,
+    "deform": true,
+    "length": 0.13153,
+    "rest_axes": {
+     "x": [
+      -1,
+      0,
+      0
+     ],
+     "y": [
+      0,
+      -0.152,
+      -0.988
+     ],
+     "z": [
+      0,
+      -0.988,
+      0.152
+     ]
+    },
+    "rotation_hints": {
+     "x+": "tail swings toward forward (-Y)",
+     "y+": "twist around the bone axis",
+     "z+": "tail swings toward left (+X)"
+    },
+    "display": {
+     "shape": "box",
+     "w": 0.03,
+     "h": 0.07,
+     "len": null,
+     "offset": [
+      0,
+      0,
+      0
+     ]
+    }
+   },
+   {
+    "name": "upper_arm.L",
+    "parent": "root",
+    "head": [
+     0.16,
+     -0.06,
+     -0.24
+    ],
+    "tail": [
+     0.14,
+     -0.33,
+     -0.33
+    ],
+    "roll_deg": -154.2564,
+    "connect": false,
+    "deform": true,
+    "length": 0.28531,
+    "rest_axes": {
+     "x": [
+      -0.997,
+      0.074,
+      0
+     ],
+     "y": [
+      -0.07,
+      -0.946,
+      -0.315
+     ],
+     "z": [
+      -0.023,
+      -0.315,
+      0.949
+     ]
+    },
+    "rotation_hints": {
+     "x+": "tail swings toward up (+Z)",
+     "y+": "twist around the bone axis",
+     "z+": "tail swings toward left (+X)"
+    },
+    "display": {
+     "shape": "capsule",
+     "r": 0.045
+    }
+   },
+   {
+    "name": "upper_arm.R",
+    "parent": "root",
+    "head": [
+     -0.16,
+     -0.06,
+     -0.24
+    ],
+    "tail": [
+     -0.14,
+     -0.33,
+     -0.33
+    ],
+    "roll_deg": 154.2564,
+    "connect": false,
+    "deform": true,
+    "length": 0.28531,
+    "rest_axes": {
+     "x": [
+      -0.997,
+      -0.074,
+      0
+     ],
+     "y": [
+      0.07,
+      -0.946,
+      -0.315
+     ],
+     "z": [
+      0.023,
+      -0.315,
+      0.949
+     ]
+    },
+    "rotation_hints": {
+     "x+": "tail swings toward up (+Z)",
+     "y+": "twist around the bone axis",
+     "z+": "tail swings toward left (+X)"
+    },
+    "display": {
+     "shape": "capsule",
+     "r": 0.045
+    }
+   },
+   {
+    "name": "forearm.L",
+    "parent": "upper_arm.L",
+    "head": [
+     0.14,
+     -0.33,
+     -0.33
+    ],
+    "tail": [
+     0.07,
+     -0.6,
+     -0.22
+    ],
+    "roll_deg": 112.2808,
+    "connect": true,
+    "deform": true,
+    "length": 0.29983,
+    "rest_axes": {
+     "x": [
+      -0.968,
+      0.251,
+      0
+     ],
+     "y": [
+      -0.233,
+      -0.901,
+      0.367
+     ],
+     "z": [
+      0.092,
+      0.355,
+      0.93
+     ]
+    },
+    "rotation_hints": {
+     "x+": "tail swings toward up (+Z) + back (+Y)",
+     "y+": "twist around the bone axis",
+     "z+": "tail swings toward left (+X)"
+    },
+    "display": {
+     "shape": "capsule",
+     "r": 0.036
+    }
+   },
+   {
+    "name": "forearm.R",
+    "parent": "upper_arm.R",
+    "head": [
+     -0.14,
+     -0.33,
+     -0.33
+    ],
+    "tail": [
+     -0.07,
+     -0.6,
+     -0.22
+    ],
+    "roll_deg": -112.2808,
+    "connect": true,
+    "deform": true,
+    "length": 0.29983,
+    "rest_axes": {
+     "x": [
+      -0.968,
+      -0.251,
+      0
+     ],
+     "y": [
+      0.233,
+      -0.901,
+      0.367
+     ],
+     "z": [
+      -0.092,
+      0.355,
+      0.93
+     ]
+    },
+    "rotation_hints": {
+     "x+": "tail swings toward up (+Z) + back (+Y)",
+     "y+": "twist around the bone axis",
+     "z+": "tail swings toward left (+X)"
+    },
+    "display": {
+     "shape": "capsule",
+     "r": 0.036
+    }
+   },
+   {
+    "name": "hand.L",
+    "parent": "forearm.L",
+    "head": [
+     0.07,
+     -0.6,
+     -0.22
+    ],
+    "tail": [
+     0.06,
+     -0.69,
+     -0.21
+    ],
+    "roll_deg": -179.6506,
+    "connect": true,
+    "deform": true,
+    "length": 0.0911,
+    "rest_axes": {
+     "x": [
+      0,
+      -0.11,
+      -0.994
+     ],
+     "y": [
+      -0.11,
+      -0.988,
+      0.11
+     ],
+     "z": [
+      -0.994,
+      0.109,
+      -0.012
+     ]
+    },
+    "rotation_hints": {
+     "x+": "tail swings toward right (-X)",
+     "y+": "twist around the bone axis",
+     "z+": "tail swings toward up (+Z)"
+    },
+    "display": {
+     "shape": "box",
+     "w": 0.08,
+     "h": 0.028,
+     "len": null,
+     "offset": [
+      0,
+      0,
+      0
+     ]
+    }
+   },
+   {
+    "name": "hand.R",
+    "parent": "forearm.R",
+    "head": [
+     -0.07,
+     -0.6,
+     -0.22
+    ],
+    "tail": [
+     -0.06,
+     -0.69,
+     -0.21
+    ],
+    "roll_deg": 179.6506,
+    "connect": true,
+    "deform": true,
+    "length": 0.0911,
+    "rest_axes": {
+     "x": [
+      0,
+      0.11,
+      0.994
+     ],
+     "y": [
+      0.11,
+      -0.988,
+      0.11
+     ],
+     "z": [
+      0.994,
+      0.109,
+      -0.012
+     ]
+    },
+    "rotation_hints": {
+     "x+": "tail swings toward left (+X)",
+     "y+": "twist around the bone axis",
+     "z+": "tail swings toward down (-Z)"
+    },
+    "display": {
+     "shape": "box",
+     "w": 0.08,
+     "h": 0.028,
+     "len": null,
+     "offset": [
+      0,
+      0,
+      0
+     ]
+    }
+   },
+   {
+    "name": "index.01.L",
+    "parent": "hand.L",
+    "head": [
+     0.06,
+     -0.693,
+     -0.185
+    ],
+    "tail": [
+     0.06,
+     -0.733,
+     -0.185
+    ],
+    "roll_deg": 90,
+    "connect": false,
+    "deform": true,
+    "length": 0.04,
+    "rest_axes": {
+     "x": [
+      0,
+      0,
+      -1
+     ],
+     "y": [
+      0,
+      -1,
+      0
+     ],
+     "z": [
+      -1,
+      0,
+      0
+     ]
+    },
+    "rotation_hints": {
+     "x+": "tail swings toward right (-X)",
+     "y+": "twist around the bone axis",
+     "z+": "tail swings toward up (+Z)"
+    },
+    "display": {
+     "shape": "capsule",
+     "r": 0.0085
+    }
+   },
+   {
+    "name": "index.01.R",
+    "parent": "hand.R",
+    "head": [
+     -0.06,
+     -0.693,
+     -0.185
+    ],
+    "tail": [
+     -0.06,
+     -0.733,
+     -0.185
+    ],
+    "roll_deg": -90,
+    "connect": false,
+    "deform": true,
+    "length": 0.04,
+    "rest_axes": {
+     "x": [
+      0,
+      0,
+      1
+     ],
+     "y": [
+      0,
+      -1,
+      0
+     ],
+     "z": [
+      1,
+      0,
+      0
+     ]
+    },
+    "rotation_hints": {
+     "x+": "tail swings toward left (+X)",
+     "y+": "twist around the bone axis",
+     "z+": "tail swings toward down (-Z)"
+    },
+    "display": {
+     "shape": "capsule",
+     "r": 0.0085
+    }
+   },
+   {
+    "name": "index.02.L",
+    "parent": "index.01.L",
+    "head": [
+     0.06,
+     -0.733,
+     -0.185
+    ],
+    "tail": [
+     0.06,
+     -0.758,
+     -0.185
+    ],
+    "roll_deg": 90,
+    "connect": true,
+    "deform": true,
+    "length": 0.025,
+    "rest_axes": {
+     "x": [
+      0,
+      0,
+      -1
+     ],
+     "y": [
+      0,
+      -1,
+      0
+     ],
+     "z": [
+      -1,
+      0,
+      0
+     ]
+    },
+    "rotation_hints": {
+     "x+": "tail swings toward right (-X)",
+     "y+": "twist around the bone axis",
+     "z+": "tail swings toward up (+Z)"
+    },
+    "display": {
+     "shape": "capsule",
+     "r": 0.0085
+    }
+   },
+   {
+    "name": "index.02.R",
+    "parent": "index.01.R",
+    "head": [
+     -0.06,
+     -0.733,
+     -0.185
+    ],
+    "tail": [
+     -0.06,
+     -0.758,
+     -0.185
+    ],
+    "roll_deg": -90,
+    "connect": true,
+    "deform": true,
+    "length": 0.025,
+    "rest_axes": {
+     "x": [
+      0,
+      0,
+      1
+     ],
+     "y": [
+      0,
+      -1,
+      0
+     ],
+     "z": [
+      1,
+      0,
+      0
+     ]
+    },
+    "rotation_hints": {
+     "x+": "tail swings toward left (+X)",
+     "y+": "twist around the bone axis",
+     "z+": "tail swings toward down (-Z)"
+    },
+    "display": {
+     "shape": "capsule",
+     "r": 0.0085
+    }
+   },
+   {
+    "name": "index.03.L",
+    "parent": "index.02.L",
+    "head": [
+     0.06,
+     -0.758,
+     -0.185
+    ],
+    "tail": [
+     0.06,
+     -0.778,
+     -0.185
+    ],
+    "roll_deg": 90,
+    "connect": true,
+    "deform": true,
+    "length": 0.02,
+    "rest_axes": {
+     "x": [
+      0,
+      0,
+      -1
+     ],
+     "y": [
+      0,
+      -1,
+      0
+     ],
+     "z": [
+      -1,
+      0,
+      0
+     ]
+    },
+    "rotation_hints": {
+     "x+": "tail swings toward right (-X)",
+     "y+": "twist around the bone axis",
+     "z+": "tail swings toward up (+Z)"
+    },
+    "display": {
+     "shape": "capsule",
+     "r": 0.0085
+    }
+   },
+   {
+    "name": "index.03.R",
+    "parent": "index.02.R",
+    "head": [
+     -0.06,
+     -0.758,
+     -0.185
+    ],
+    "tail": [
+     -0.06,
+     -0.778,
+     -0.185
+    ],
+    "roll_deg": -90,
+    "connect": true,
+    "deform": true,
+    "length": 0.02,
+    "rest_axes": {
+     "x": [
+      0,
+      0,
+      1
+     ],
+     "y": [
+      0,
+      -1,
+      0
+     ],
+     "z": [
+      1,
+      0,
+      0
+     ]
+    },
+    "rotation_hints": {
+     "x+": "tail swings toward left (+X)",
+     "y+": "twist around the bone axis",
+     "z+": "tail swings toward down (-Z)"
+    },
+    "display": {
+     "shape": "capsule",
+     "r": 0.0085
+    }
+   },
+   {
+    "name": "middle.01.L",
+    "parent": "hand.L",
+    "head": [
+     0.06,
+     -0.696,
+     -0.201
+    ],
+    "tail": [
+     0.06,
+     -0.741,
+     -0.201
+    ],
+    "roll_deg": 90,
+    "connect": false,
+    "deform": true,
+    "length": 0.045,
+    "rest_axes": {
+     "x": [
+      0,
+      0,
+      -1
+     ],
+     "y": [
+      0,
+      -1,
+      0
+     ],
+     "z": [
+      -1,
+      0,
+      0
+     ]
+    },
+    "rotation_hints": {
+     "x+": "tail swings toward right (-X)",
+     "y+": "twist around the bone axis",
+     "z+": "tail swings toward up (+Z)"
+    },
+    "display": {
+     "shape": "capsule",
+     "r": 0.0085
+    }
+   },
+   {
+    "name": "middle.01.R",
+    "parent": "hand.R",
+    "head": [
+     -0.06,
+     -0.696,
+     -0.201
+    ],
+    "tail": [
+     -0.06,
+     -0.741,
+     -0.201
+    ],
+    "roll_deg": -90,
+    "connect": false,
+    "deform": true,
+    "length": 0.045,
+    "rest_axes": {
+     "x": [
+      0,
+      0,
+      1
+     ],
+     "y": [
+      0,
+      -1,
+      0
+     ],
+     "z": [
+      1,
+      0,
+      0
+     ]
+    },
+    "rotation_hints": {
+     "x+": "tail swings toward left (+X)",
+     "y+": "twist around the bone axis",
+     "z+": "tail swings toward down (-Z)"
+    },
+    "display": {
+     "shape": "capsule",
+     "r": 0.0085
+    }
+   },
+   {
+    "name": "middle.02.L",
+    "parent": "middle.01.L",
+    "head": [
+     0.06,
+     -0.741,
+     -0.201
+    ],
+    "tail": [
+     0.06,
+     -0.769,
+     -0.201
+    ],
+    "roll_deg": 90,
+    "connect": true,
+    "deform": true,
+    "length": 0.028,
+    "rest_axes": {
+     "x": [
+      0,
+      0,
+      -1
+     ],
+     "y": [
+      0,
+      -1,
+      0
+     ],
+     "z": [
+      -1,
+      0,
+      0
+     ]
+    },
+    "rotation_hints": {
+     "x+": "tail swings toward right (-X)",
+     "y+": "twist around the bone axis",
+     "z+": "tail swings toward up (+Z)"
+    },
+    "display": {
+     "shape": "capsule",
+     "r": 0.0085
+    }
+   },
+   {
+    "name": "middle.02.R",
+    "parent": "middle.01.R",
+    "head": [
+     -0.06,
+     -0.741,
+     -0.201
+    ],
+    "tail": [
+     -0.06,
+     -0.769,
+     -0.201
+    ],
+    "roll_deg": -90,
+    "connect": true,
+    "deform": true,
+    "length": 0.028,
+    "rest_axes": {
+     "x": [
+      0,
+      0,
+      1
+     ],
+     "y": [
+      0,
+      -1,
+      0
+     ],
+     "z": [
+      1,
+      0,
+      0
+     ]
+    },
+    "rotation_hints": {
+     "x+": "tail swings toward left (+X)",
+     "y+": "twist around the bone axis",
+     "z+": "tail swings toward down (-Z)"
+    },
+    "display": {
+     "shape": "capsule",
+     "r": 0.0085
+    }
+   },
+   {
+    "name": "middle.03.L",
+    "parent": "middle.02.L",
+    "head": [
+     0.06,
+     -0.769,
+     -0.201
+    ],
+    "tail": [
+     0.06,
+     -0.791,
+     -0.201
+    ],
+    "roll_deg": 90,
+    "connect": true,
+    "deform": true,
+    "length": 0.022,
+    "rest_axes": {
+     "x": [
+      0,
+      0,
+      -1
+     ],
+     "y": [
+      0,
+      -1,
+      0
+     ],
+     "z": [
+      -1,
+      0,
+      0
+     ]
+    },
+    "rotation_hints": {
+     "x+": "tail swings toward right (-X)",
+     "y+": "twist around the bone axis",
+     "z+": "tail swings toward up (+Z)"
+    },
+    "display": {
+     "shape": "capsule",
+     "r": 0.0085
+    }
+   },
+   {
+    "name": "middle.03.R",
+    "parent": "middle.02.R",
+    "head": [
+     -0.06,
+     -0.769,
+     -0.201
+    ],
+    "tail": [
+     -0.06,
+     -0.791,
+     -0.201
+    ],
+    "roll_deg": -90,
+    "connect": true,
+    "deform": true,
+    "length": 0.022,
+    "rest_axes": {
+     "x": [
+      0,
+      0,
+      1
+     ],
+     "y": [
+      0,
+      -1,
+      0
+     ],
+     "z": [
+      1,
+      0,
+      0
+     ]
+    },
+    "rotation_hints": {
+     "x+": "tail swings toward left (+X)",
+     "y+": "twist around the bone axis",
+     "z+": "tail swings toward down (-Z)"
+    },
+    "display": {
+     "shape": "capsule",
+     "r": 0.0085
+    }
+   },
+   {
+    "name": "ring.01.L",
+    "parent": "hand.L",
+    "head": [
+     0.06,
+     -0.694,
+     -0.217
+    ],
+    "tail": [
+     0.06,
+     -0.736,
+     -0.217
+    ],
+    "roll_deg": 90,
+    "connect": false,
+    "deform": true,
+    "length": 0.042,
+    "rest_axes": {
+     "x": [
+      0,
+      0,
+      -1
+     ],
+     "y": [
+      0,
+      -1,
+      0
+     ],
+     "z": [
+      -1,
+      0,
+      0
+     ]
+    },
+    "rotation_hints": {
+     "x+": "tail swings toward right (-X)",
+     "y+": "twist around the bone axis",
+     "z+": "tail swings toward up (+Z)"
+    },
+    "display": {
+     "shape": "capsule",
+     "r": 0.0085
+    }
+   },
+   {
+    "name": "ring.01.R",
+    "parent": "hand.R",
+    "head": [
+     -0.06,
+     -0.694,
+     -0.217
+    ],
+    "tail": [
+     -0.06,
+     -0.736,
+     -0.217
+    ],
+    "roll_deg": -90,
+    "connect": false,
+    "deform": true,
+    "length": 0.042,
+    "rest_axes": {
+     "x": [
+      0,
+      0,
+      1
+     ],
+     "y": [
+      0,
+      -1,
+      0
+     ],
+     "z": [
+      1,
+      0,
+      0
+     ]
+    },
+    "rotation_hints": {
+     "x+": "tail swings toward left (+X)",
+     "y+": "twist around the bone axis",
+     "z+": "tail swings toward down (-Z)"
+    },
+    "display": {
+     "shape": "capsule",
+     "r": 0.0085
+    }
+   },
+   {
+    "name": "ring.02.L",
+    "parent": "ring.01.L",
+    "head": [
+     0.06,
+     -0.736,
+     -0.217
+    ],
+    "tail": [
+     0.06,
+     -0.762,
+     -0.217
+    ],
+    "roll_deg": 90,
+    "connect": true,
+    "deform": true,
+    "length": 0.026,
+    "rest_axes": {
+     "x": [
+      0,
+      0,
+      -1
+     ],
+     "y": [
+      0,
+      -1,
+      0
+     ],
+     "z": [
+      -1,
+      0,
+      0
+     ]
+    },
+    "rotation_hints": {
+     "x+": "tail swings toward right (-X)",
+     "y+": "twist around the bone axis",
+     "z+": "tail swings toward up (+Z)"
+    },
+    "display": {
+     "shape": "capsule",
+     "r": 0.0085
+    }
+   },
+   {
+    "name": "ring.02.R",
+    "parent": "ring.01.R",
+    "head": [
+     -0.06,
+     -0.736,
+     -0.217
+    ],
+    "tail": [
+     -0.06,
+     -0.762,
+     -0.217
+    ],
+    "roll_deg": -90,
+    "connect": true,
+    "deform": true,
+    "length": 0.026,
+    "rest_axes": {
+     "x": [
+      0,
+      0,
+      1
+     ],
+     "y": [
+      0,
+      -1,
+      0
+     ],
+     "z": [
+      1,
+      0,
+      0
+     ]
+    },
+    "rotation_hints": {
+     "x+": "tail swings toward left (+X)",
+     "y+": "twist around the bone axis",
+     "z+": "tail swings toward down (-Z)"
+    },
+    "display": {
+     "shape": "capsule",
+     "r": 0.0085
+    }
+   },
+   {
+    "name": "ring.03.L",
+    "parent": "ring.02.L",
+    "head": [
+     0.06,
+     -0.762,
+     -0.217
+    ],
+    "tail": [
+     0.06,
+     -0.782,
+     -0.217
+    ],
+    "roll_deg": 90,
+    "connect": true,
+    "deform": true,
+    "length": 0.02,
+    "rest_axes": {
+     "x": [
+      0,
+      0,
+      -1
+     ],
+     "y": [
+      0,
+      -1,
+      0
+     ],
+     "z": [
+      -1,
+      0,
+      0
+     ]
+    },
+    "rotation_hints": {
+     "x+": "tail swings toward right (-X)",
+     "y+": "twist around the bone axis",
+     "z+": "tail swings toward up (+Z)"
+    },
+    "display": {
+     "shape": "capsule",
+     "r": 0.0085
+    }
+   },
+   {
+    "name": "ring.03.R",
+    "parent": "ring.02.R",
+    "head": [
+     -0.06,
+     -0.762,
+     -0.217
+    ],
+    "tail": [
+     -0.06,
+     -0.782,
+     -0.217
+    ],
+    "roll_deg": -90,
+    "connect": true,
+    "deform": true,
+    "length": 0.02,
+    "rest_axes": {
+     "x": [
+      0,
+      0,
+      1
+     ],
+     "y": [
+      0,
+      -1,
+      0
+     ],
+     "z": [
+      1,
+      0,
+      0
+     ]
+    },
+    "rotation_hints": {
+     "x+": "tail swings toward left (+X)",
+     "y+": "twist around the bone axis",
+     "z+": "tail swings toward down (-Z)"
+    },
+    "display": {
+     "shape": "capsule",
+     "r": 0.0085
+    }
+   },
+   {
+    "name": "pinky.01.L",
+    "parent": "hand.L",
+    "head": [
+     0.06,
+     -0.69,
+     -0.232
+    ],
+    "tail": [
+     0.06,
+     -0.722,
+     -0.232
+    ],
+    "roll_deg": 90,
+    "connect": false,
+    "deform": true,
+    "length": 0.032,
+    "rest_axes": {
+     "x": [
+      0,
+      0,
+      -1
+     ],
+     "y": [
+      0,
+      -1,
+      0
+     ],
+     "z": [
+      -1,
+      0,
+      0
+     ]
+    },
+    "rotation_hints": {
+     "x+": "tail swings toward right (-X)",
+     "y+": "twist around the bone axis",
+     "z+": "tail swings toward up (+Z)"
+    },
+    "display": {
+     "shape": "capsule",
+     "r": 0.0085
+    }
+   },
+   {
+    "name": "pinky.01.R",
+    "parent": "hand.R",
+    "head": [
+     -0.06,
+     -0.69,
+     -0.232
+    ],
+    "tail": [
+     -0.06,
+     -0.722,
+     -0.232
+    ],
+    "roll_deg": -90,
+    "connect": false,
+    "deform": true,
+    "length": 0.032,
+    "rest_axes": {
+     "x": [
+      0,
+      0,
+      1
+     ],
+     "y": [
+      0,
+      -1,
+      0
+     ],
+     "z": [
+      1,
+      0,
+      0
+     ]
+    },
+    "rotation_hints": {
+     "x+": "tail swings toward left (+X)",
+     "y+": "twist around the bone axis",
+     "z+": "tail swings toward down (-Z)"
+    },
+    "display": {
+     "shape": "capsule",
+     "r": 0.0085
+    }
+   },
+   {
+    "name": "pinky.02.L",
+    "parent": "pinky.01.L",
+    "head": [
+     0.06,
+     -0.722,
+     -0.232
+    ],
+    "tail": [
+     0.06,
+     -0.742,
+     -0.232
+    ],
+    "roll_deg": 90,
+    "connect": true,
+    "deform": true,
+    "length": 0.02,
+    "rest_axes": {
+     "x": [
+      0,
+      0,
+      -1
+     ],
+     "y": [
+      0,
+      -1,
+      0
+     ],
+     "z": [
+      -1,
+      0,
+      0
+     ]
+    },
+    "rotation_hints": {
+     "x+": "tail swings toward right (-X)",
+     "y+": "twist around the bone axis",
+     "z+": "tail swings toward up (+Z)"
+    },
+    "display": {
+     "shape": "capsule",
+     "r": 0.0085
+    }
+   },
+   {
+    "name": "pinky.02.R",
+    "parent": "pinky.01.R",
+    "head": [
+     -0.06,
+     -0.722,
+     -0.232
+    ],
+    "tail": [
+     -0.06,
+     -0.742,
+     -0.232
+    ],
+    "roll_deg": -90,
+    "connect": true,
+    "deform": true,
+    "length": 0.02,
+    "rest_axes": {
+     "x": [
+      0,
+      0,
+      1
+     ],
+     "y": [
+      0,
+      -1,
+      0
+     ],
+     "z": [
+      1,
+      0,
+      0
+     ]
+    },
+    "rotation_hints": {
+     "x+": "tail swings toward left (+X)",
+     "y+": "twist around the bone axis",
+     "z+": "tail swings toward down (-Z)"
+    },
+    "display": {
+     "shape": "capsule",
+     "r": 0.0085
+    }
+   },
+   {
+    "name": "pinky.03.L",
+    "parent": "pinky.02.L",
+    "head": [
+     0.06,
+     -0.742,
+     -0.232
+    ],
+    "tail": [
+     0.06,
+     -0.76,
+     -0.232
+    ],
+    "roll_deg": 90,
+    "connect": true,
+    "deform": true,
+    "length": 0.018,
+    "rest_axes": {
+     "x": [
+      0,
+      0,
+      -1
+     ],
+     "y": [
+      0,
+      -1,
+      0
+     ],
+     "z": [
+      -1,
+      0,
+      0
+     ]
+    },
+    "rotation_hints": {
+     "x+": "tail swings toward right (-X)",
+     "y+": "twist around the bone axis",
+     "z+": "tail swings toward up (+Z)"
+    },
+    "display": {
+     "shape": "capsule",
+     "r": 0.0085
+    }
+   },
+   {
+    "name": "pinky.03.R",
+    "parent": "pinky.02.R",
+    "head": [
+     -0.06,
+     -0.742,
+     -0.232
+    ],
+    "tail": [
+     -0.06,
+     -0.76,
+     -0.232
+    ],
+    "roll_deg": -90,
+    "connect": true,
+    "deform": true,
+    "length": 0.018,
+    "rest_axes": {
+     "x": [
+      0,
+      0,
+      1
+     ],
+     "y": [
+      0,
+      -1,
+      0
+     ],
+     "z": [
+      1,
+      0,
+      0
+     ]
+    },
+    "rotation_hints": {
+     "x+": "tail swings toward left (+X)",
+     "y+": "twist around the bone axis",
+     "z+": "tail swings toward down (-Z)"
+    },
+    "display": {
+     "shape": "capsule",
+     "r": 0.0085
+    }
+   },
+   {
+    "name": "thumb.01.L",
+    "parent": "hand.L",
+    "head": [
+     0.058,
+     -0.628,
+     -0.19
+    ],
+    "tail": [
+     0.048,
+     -0.658,
+     -0.176
+    ],
+    "roll_deg": -110.1586,
+    "connect": false,
+    "deform": true,
+    "length": 0.03458,
+    "rest_axes": {
+     "x": [
+      0.702,
+      -0.48,
+      -0.526
+     ],
+     "y": [
+      -0.289,
+      -0.867,
+      0.405
+     ],
+     "z": [
+      -0.651,
+      -0.132,
+      -0.748
+     ]
+    },
+    "rotation_hints": {
+     "x+": "tail swings toward down (-Z) + right (-X)",
+     "y+": "twist around the bone axis",
+     "z+": "tail swings toward right (-X) + up (+Z) + back (+Y)"
+    },
+    "display": {
+     "shape": "capsule",
+     "r": 0.01
+    }
+   },
+   {
+    "name": "thumb.01.R",
+    "parent": "hand.R",
+    "head": [
+     -0.058,
+     -0.628,
+     -0.19
+    ],
+    "tail": [
+     -0.048,
+     -0.658,
+     -0.176
+    ],
+    "roll_deg": 110.1586,
+    "connect": false,
+    "deform": true,
+    "length": 0.03458,
+    "rest_axes": {
+     "x": [
+      0.702,
+      0.48,
+      0.526
+     ],
+     "y": [
+      0.289,
+      -0.867,
+      0.405
+     ],
+     "z": [
+      0.651,
+      -0.132,
+      -0.748
+     ]
+    },
+    "rotation_hints": {
+     "x+": "tail swings toward down (-Z) + left (+X)",
+     "y+": "twist around the bone axis",
+     "z+": "tail swings toward right (-X) + down (-Z) + forward (-Y)"
+    },
+    "display": {
+     "shape": "capsule",
+     "r": 0.01
+    }
+   },
+   {
+    "name": "thumb.02.L",
+    "parent": "thumb.01.L",
+    "head": [
+     0.048,
+     -0.658,
+     -0.176
+    ],
+    "tail": [
+     0.042,
+     -0.683,
+     -0.17
+    ],
+    "roll_deg": -127.2959,
+    "connect": true,
+    "deform": true,
+    "length": 0.0264,
+    "rest_axes": {
+     "x": [
+      0.758,
+      -0.319,
+      -0.569
+     ],
+     "y": [
+      -0.227,
+      -0.947,
+      0.227
+     ],
+     "z": [
+      -0.611,
+      -0.043,
+      -0.79
+     ]
+    },
+    "rotation_hints": {
+     "x+": "tail swings toward down (-Z) + right (-X)",
+     "y+": "twist around the bone axis",
+     "z+": "tail swings toward right (-X) + up (+Z)"
+    },
+    "display": {
+     "shape": "capsule",
+     "r": 0.01
+    }
+   },
+   {
+    "name": "thumb.02.R",
+    "parent": "thumb.01.R",
+    "head": [
+     -0.048,
+     -0.658,
+     -0.176
+    ],
+    "tail": [
+     -0.042,
+     -0.683,
+     -0.17
+    ],
+    "roll_deg": 127.2959,
+    "connect": true,
+    "deform": true,
+    "length": 0.0264,
+    "rest_axes": {
+     "x": [
+      0.758,
+      0.319,
+      0.569
+     ],
+     "y": [
+      0.227,
+      -0.947,
+      0.227
+     ],
+     "z": [
+      0.611,
+      -0.043,
+      -0.79
+     ]
+    },
+    "rotation_hints": {
+     "x+": "tail swings toward down (-Z) + left (+X)",
+     "y+": "twist around the bone axis",
+     "z+": "tail swings toward right (-X) + down (-Z)"
+    },
+    "display": {
+     "shape": "capsule",
+     "r": 0.01
+    }
+   },
+   {
+    "name": "thumb.03.L",
+    "parent": "thumb.02.L",
+    "head": [
+     0.042,
+     -0.683,
+     -0.17
+    ],
+    "tail": [
+     0.039,
+     -0.703,
+     -0.168
+    ],
+    "roll_deg": -149.4394,
+    "connect": true,
+    "deform": true,
+    "length": 0.02032,
+    "rest_axes": {
+     "x": [
+      0.787,
+      -0.177,
+      -0.591
+     ],
+     "y": [
+      -0.148,
+      -0.984,
+      0.098
+     ],
+     "z": [
+      -0.599,
+      0.01,
+      -0.801
+     ]
+    },
+    "rotation_hints": {
+     "x+": "tail swings toward down (-Z) + right (-X)",
+     "y+": "twist around the bone axis",
+     "z+": "tail swings toward right (-X) + up (+Z)"
+    },
+    "display": {
+     "shape": "capsule",
+     "r": 0.01
+    }
+   },
+   {
+    "name": "thumb.03.R",
+    "parent": "thumb.02.R",
+    "head": [
+     -0.042,
+     -0.683,
+     -0.17
+    ],
+    "tail": [
+     -0.039,
+     -0.703,
+     -0.168
+    ],
+    "roll_deg": 149.4394,
+    "connect": true,
+    "deform": true,
+    "length": 0.02032,
+    "rest_axes": {
+     "x": [
+      0.787,
+      0.177,
+      0.591
+     ],
+     "y": [
+      0.148,
+      -0.984,
+      0.098
+     ],
+     "z": [
+      0.599,
+      0.01,
+      -0.801
+     ]
+    },
+    "rotation_hints": {
+     "x+": "tail swings toward down (-Z) + left (+X)",
+     "y+": "twist around the bone axis",
+     "z+": "tail swings toward right (-X) + down (-Z)"
+    },
+    "display": {
+     "shape": "capsule",
+     "r": 0.01
+    }
+   }
+  ],
+  "ik_chains": [
+   {
+    "name": "arm_ik.L",
+    "upper": "upper_arm.L",
+    "lower": "forearm.L",
+    "end": "hand.L",
+    "pole_dir": [
+     0.4,
+     0,
+     -1
+    ],
+    "pin_to": "weapon",
+    "pin_bone": "weapon"
+   },
+   {
+    "name": "arm_ik.R",
+    "upper": "upper_arm.R",
+    "lower": "forearm.R",
+    "end": "hand.R",
+    "pole_dir": [
+     -0.4,
+     0,
+     -1
+    ],
+    "pin_to": "weapon",
+    "pin_bone": "weapon"
+   }
+  ],
+  "camera": {
+   "bone": "camera",
+   "fov_deg": 60,
+   "note": "Optional preview camera: Blender camera looking along the bone (+Y) with bone +Z as up; vertical field of view."
+  }
+ },
+ "actions": [
+  {
+   "name": "vm_idle",
+   "fps": 30,
+   "frame_start": 0,
+   "frame_end": 60,
+   "loop": true,
+   "notes": "Viewmodel idle: weapon held with slow breathing sway; hands are IK-locked to the weapon grips.",
+   "markers": [],
+   "bones": {
+    "weapon": {
+     "location_m": {
+      "x": [
+       [
+        0,
+        0
+       ],
+       [
+        10,
+        0.0013
+       ],
+       [
+        20,
+        0.0013
+       ],
+       [
+        30,
+        0
+       ],
+       [
+        40,
+        -0.0013
+       ],
+       [
+        50,
+        -0.0013
+       ],
+       [
+        60,
+        0
+       ]
+      ],
+      "y": [
+       [
+        0,
+        0
+       ],
+       [
+        60,
+        0
+       ]
+      ],
+      "z": [
+       [
+        0,
+        0.00141
+       ],
+       [
+        10,
+        0.00249
+       ],
+       [
+        20,
+        0.00108
+       ],
+       [
+        30,
+        -0.00141
+       ],
+       [
+        40,
+        -0.00249
+       ],
+       [
+        50,
+        -0.00108
+       ],
+       [
+        60,
+        0.00141
+       ]
+      ]
+     },
+     "rotation_euler_deg": {
+      "x": [
+       [
+        0,
+        0.337
+       ],
+       [
+        10,
+        0.355
+       ],
+       [
+        20,
+        0.019
+       ],
+       [
+        30,
+        -0.337
+       ],
+       [
+        40,
+        -0.355
+       ],
+       [
+        50,
+        -0.019
+       ],
+       [
+        60,
+        0.337
+       ]
+      ],
+      "y": [
+       [
+        0,
+        0
+       ],
+       [
+        10,
+        0.26
+       ],
+       [
+        20,
+        0.26
+       ],
+       [
+        30,
+        0
+       ],
+       [
+        40,
+        -0.26
+       ],
+       [
+        50,
+        -0.26
+       ],
+       [
+        60,
+        0
+       ]
+      ],
+      "z": [
+       [
+        0,
+        0
+       ],
+       [
+        10,
+        0.173
+       ],
+       [
+        20,
+        0.173
+       ],
+       [
+        30,
+        0
+       ],
+       [
+        40,
+        -0.173
+       ],
+       [
+        50,
+        -0.173
+       ],
+       [
+        60,
+        0
+       ]
+      ]
+     }
+    },
+    "camera": {
+     "location_m": {
+      "x": [
+       [
+        0,
+        0
+       ],
+       [
+        60,
+        0
+       ]
+      ],
+      "y": [
+       [
+        0,
+        0
+       ],
+       [
+        60,
+        0
+       ]
+      ],
+      "z": [
+       [
+        0,
+        0
+       ],
+       [
+        60,
+        0
+       ]
+      ]
+     },
+     "rotation_euler_deg": {
+      "x": [
+       [
+        0,
+        0
+       ],
+       [
+        10,
+        0.13
+       ],
+       [
+        20,
+        0.13
+       ],
+       [
+        30,
+        0
+       ],
+       [
+        40,
+        -0.13
+       ],
+       [
+        50,
+        -0.13
+       ],
+       [
+        60,
+        0
+       ]
+      ],
+      "y": [
+       [
+        0,
+        0
+       ],
+       [
+        60,
+        0
+       ]
+      ],
+      "z": [
+       [
+        0,
+        0
+       ],
+       [
+        60,
+        0
+       ]
+      ]
+     }
+    },
+    "upper_arm.L": {
+     "rotation_euler_deg": {
+      "x": [
+       [
+        0,
+        8.851
+       ],
+       [
+        10,
+        9.094
+       ],
+       [
+        20,
+        8.7
+       ],
+       [
+        30,
+        8.073
+       ],
+       [
+        40,
+        7.838
+       ],
+       [
+        50,
+        8.223
+       ],
+       [
+        60,
+        8.851
+       ]
+      ],
+      "y": [
+       [
+        0,
+        10.682
+       ],
+       [
+        10,
+        10.695
+       ],
+       [
+        20,
+        10.696
+       ],
+       [
+        30,
+        10.685
+       ],
+       [
+        40,
+        10.673
+       ],
+       [
+        50,
+        10.67
+       ],
+       [
+        60,
+        10.682
+       ]
+      ],
+      "z": [
+       [
+        0,
+        -14.325
+       ],
+       [
+        10,
+        -14.411
+       ],
+       [
+        20,
+        -14.404
+       ],
+       [
+        30,
+        -14.315
+       ],
+       [
+        40,
+        -14.233
+       ],
+       [
+        50,
+        -14.236
+       ],
+       [
+        60,
+        -14.325
+       ]
+      ]
+     }
+    },
+    "upper_arm.R": {
+     "rotation_euler_deg": {
+      "x": [
+       [
+        0,
+        -30.667
+       ],
+       [
+        10,
+        -30.484
+       ],
+       [
+        20,
+        -30.724
+       ],
+       [
+        30,
+        -31.147
+       ],
+       [
+        40,
+        -31.33
+       ],
+       [
+        50,
+        -31.09
+       ],
+       [
+        60,
+        -30.667
+       ]
+      ],
+      "y": [
+       [
+        0,
+        -6.667
+       ],
+       [
+        10,
+        -6.529
+       ],
+       [
+        20,
+        -6.588
+       ],
+       [
+        30,
+        -6.786
+       ],
+       [
+        40,
+        -6.925
+       ],
+       [
+        50,
+        -6.865
+       ],
+       [
+        60,
+        -6.667
+       ]
+      ],
+      "z": [
+       [
+        0,
+        -19.447
+       ],
+       [
+        10,
+        -19.73
+       ],
+       [
+        20,
+        -19.71
+       ],
+       [
+        30,
+        -19.404
+       ],
+       [
+        40,
+        -19.118
+       ],
+       [
+        50,
+        -19.14
+       ],
+       [
+        60,
+        -19.447
+       ]
+      ]
+     }
+    },
+    "forearm.L": {
+     "rotation_euler_deg": {
+      "x": [
+       [
+        0,
+        -7.873
+       ],
+       [
+        10,
+        -8.114
+       ],
+       [
+        20,
+        -7.803
+       ],
+       [
+        30,
+        -7.271
+       ],
+       [
+        40,
+        -7.046
+       ],
+       [
+        50,
+        -7.338
+       ],
+       [
+        60,
+        -7.873
+       ]
+      ],
+      "y": [
+       [
+        0,
+        0.144
+       ],
+       [
+        10,
+        0.153
+       ],
+       [
+        20,
+        0.142
+       ],
+       [
+        30,
+        0.123
+       ],
+       [
+        40,
+        0.115
+       ],
+       [
+        50,
+        0.125
+       ],
+       [
+        60,
+        0.144
+       ]
+      ],
+      "z": [
+       [
+        0,
+        2.094
+       ],
+       [
+        10,
+        2.158
+       ],
+       [
+        20,
+        2.076
+       ],
+       [
+        30,
+        1.935
+       ],
+       [
+        40,
+        1.875
+       ],
+       [
+        50,
+        1.952
+       ],
+       [
+        60,
+        2.094
+       ]
+      ]
+     }
+    },
+    "forearm.R": {
+     "rotation_euler_deg": {
+      "x": [
+       [
+        0,
+        78.835
+       ],
+       [
+        10,
+        78.797
+       ],
+       [
+        20,
+        78.895
+       ],
+       [
+        30,
+        79.029
+       ],
+       [
+        40,
+        79.064
+       ],
+       [
+        50,
+        78.968
+       ],
+       [
+        60,
+        78.835
+       ]
+      ],
+      "y": [
+       [
+        0,
+        -12.492
+       ],
+       [
+        10,
+        -12.482
+       ],
+       [
+        20,
+        -12.508
+       ],
+       [
+        30,
+        -12.544
+       ],
+       [
+        40,
+        -12.553
+       ],
+       [
+        50,
+        -12.528
+       ],
+       [
+        60,
+        -12.492
+       ]
+      ],
+      "z": [
+       [
+        0,
+        15.17
+       ],
+       [
+        10,
+        15.168
+       ],
+       [
+        20,
+        15.174
+       ],
+       [
+        30,
+        15.181
+       ],
+       [
+        40,
+        15.182
+       ],
+       [
+        50,
+        15.177
+       ],
+       [
+        60,
+        15.17
+       ]
+      ]
+     }
+    },
+    "hand.L": {
+     "rotation_euler_deg": {
+      "x": [
+       [
+        0,
+        7.079
+       ],
+       [
+        10,
+        6.878
+       ],
+       [
+        20,
+        6.79
+       ],
+       [
+        30,
+        6.91
+       ],
+       [
+        40,
+        7.119
+       ],
+       [
+        50,
+        7.2
+       ],
+       [
+        60,
+        7.079
+       ]
+      ],
+      "y": [
+       [
+        0,
+        -47.77
+       ],
+       [
+        10,
+        -47.489
+       ],
+       [
+        20,
+        -47.593
+       ],
+       [
+        30,
+        -47.977
+       ],
+       [
+        40,
+        -48.258
+       ],
+       [
+        50,
+        -48.154
+       ],
+       [
+        60,
+        -47.77
+       ]
+      ],
+      "z": [
+       [
+        0,
+        2.618
+       ],
+       [
+        10,
+        2.653
+       ],
+       [
+        20,
+        2.489
+       ],
+       [
+        30,
+        2.295
+       ],
+       [
+        40,
+        2.261
+       ],
+       [
+        50,
+        2.421
+       ],
+       [
+        60,
+        2.618
+       ]
+      ]
+     }
+    },
+    "hand.R": {
+     "rotation_euler_deg": {
+      "x": [
+       [
+        0,
+        -7.379
+       ],
+       [
+        10,
+        -7.203
+       ],
+       [
+        20,
+        -7.207
+       ],
+       [
+        30,
+        -7.394
+       ],
+       [
+        40,
+        -7.577
+       ],
+       [
+        50,
+        -7.566
+       ],
+       [
+        60,
+        -7.379
+       ]
+      ],
+      "y": [
+       [
+        0,
+        3.155
+       ],
+       [
+        10,
+        3.677
+       ],
+       [
+        20,
+        3.703
+       ],
+       [
+        30,
+        3.207
+       ],
+       [
+        40,
+        2.686
+       ],
+       [
+        50,
+        2.66
+       ],
+       [
+        60,
+        3.155
+       ]
+      ],
+      "z": [
+       [
+        0,
+        12.268
+       ],
+       [
+        10,
+        12.315
+       ],
+       [
+        20,
+        12.501
+       ],
+       [
+        30,
+        12.638
+       ],
+       [
+        40,
+        12.592
+       ],
+       [
+        50,
+        12.409
+       ],
+       [
+        60,
+        12.268
+       ]
+      ]
+     }
+    },
+    "index.01.L": {
+     "rotation_euler_deg": {
+      "x": [
+       [
+        0,
+        36
+       ],
+       [
+        60,
+        36
+       ]
+      ],
+      "y": [
+       [
+        0,
+        0
+       ],
+       [
+        60,
+        0
+       ]
+      ],
+      "z": [
+       [
+        0,
+        0
+       ],
+       [
+        60,
+        0
+       ]
+      ]
+     }
+    },
+    "index.01.R": {
+     "rotation_euler_deg": {
+      "x": [
+       [
+        0,
+        17.6
+       ],
+       [
+        60,
+        17.6
+       ]
+      ],
+      "y": [
+       [
+        0,
+        0
+       ],
+       [
+        60,
+        0
+       ]
+      ],
+      "z": [
+       [
+        0,
+        0
+       ],
+       [
+        60,
+        0
+       ]
+      ]
+     }
+    },
+    "index.02.L": {
+     "rotation_euler_deg": {
+      "x": [
+       [
+        0,
+        45
+       ],
+       [
+        60,
+        45
+       ]
+      ],
+      "y": [
+       [
+        0,
+        0
+       ],
+       [
+        60,
+        0
+       ]
+      ],
+      "z": [
+       [
+        0,
+        0
+       ],
+       [
+        60,
+        0
+       ]
+      ]
+     }
+    },
+    "index.02.R": {
+     "rotation_euler_deg": {
+      "x": [
+       [
+        0,
+        22
+       ],
+       [
+        60,
+        22
+       ]
+      ],
+      "y": [
+       [
+        0,
+        0
+       ],
+       [
+        60,
+        0
+       ]
+      ],
+      "z": [
+       [
+        0,
+        0
+       ],
+       [
+        60,
+        0
+       ]
+      ]
+     }
+    },
+    "index.03.L": {
+     "rotation_euler_deg": {
+      "x": [
+       [
+        0,
+        31.5
+       ],
+       [
+        60,
+        31.5
+       ]
+      ],
+      "y": [
+       [
+        0,
+        0
+       ],
+       [
+        60,
+        0
+       ]
+      ],
+      "z": [
+       [
+        0,
+        0
+       ],
+       [
+        60,
+        0
+       ]
+      ]
+     }
+    },
+    "index.03.R": {
+     "rotation_euler_deg": {
+      "x": [
+       [
+        0,
+        15.4
+       ],
+       [
+        60,
+        15.4
+       ]
+      ],
+      "y": [
+       [
+        0,
+        0
+       ],
+       [
+        60,
+        0
+       ]
+      ],
+      "z": [
+       [
+        0,
+        0
+       ],
+       [
+        60,
+        0
+       ]
+      ]
+     }
+    },
+    "middle.01.L": {
+     "rotation_euler_deg": {
+      "x": [
+       [
+        0,
+        40
+       ],
+       [
+        60,
+        40
+       ]
+      ],
+      "y": [
+       [
+        0,
+        0
+       ],
+       [
+        60,
+        0
+       ]
+      ],
+      "z": [
+       [
+        0,
+        0
+       ],
+       [
+        60,
+        0
+       ]
+      ]
+     }
+    },
+    "middle.01.R": {
+     "rotation_euler_deg": {
+      "x": [
+       [
+        0,
+        62.4
+       ],
+       [
+        60,
+        62.4
+       ]
+      ],
+      "y": [
+       [
+        0,
+        0
+       ],
+       [
+        60,
+        0
+       ]
+      ],
+      "z": [
+       [
+        0,
+        0
+       ],
+       [
+        60,
+        0
+       ]
+      ]
+     }
+    },
+    "middle.02.L": {
+     "rotation_euler_deg": {
+      "x": [
+       [
+        0,
+        50
+       ],
+       [
+        60,
+        50
+       ]
+      ],
+      "y": [
+       [
+        0,
+        0
+       ],
+       [
+        60,
+        0
+       ]
+      ],
+      "z": [
+       [
+        0,
+        0
+       ],
+       [
+        60,
+        0
+       ]
+      ]
+     }
+    },
+    "middle.02.R": {
+     "rotation_euler_deg": {
+      "x": [
+       [
+        0,
+        78
+       ],
+       [
+        60,
+        78
+       ]
+      ],
+      "y": [
+       [
+        0,
+        0
+       ],
+       [
+        60,
+        0
+       ]
+      ],
+      "z": [
+       [
+        0,
+        0
+       ],
+       [
+        60,
+        0
+       ]
+      ]
+     }
+    },
+    "middle.03.L": {
+     "rotation_euler_deg": {
+      "x": [
+       [
+        0,
+        35
+       ],
+       [
+        60,
+        35
+       ]
+      ],
+      "y": [
+       [
+        0,
+        0
+       ],
+       [
+        60,
+        0
+       ]
+      ],
+      "z": [
+       [
+        0,
+        0
+       ],
+       [
+        60,
+        0
+       ]
+      ]
+     }
+    },
+    "middle.03.R": {
+     "rotation_euler_deg": {
+      "x": [
+       [
+        0,
+        54.6
+       ],
+       [
+        60,
+        54.6
+       ]
+      ],
+      "y": [
+       [
+        0,
+        0
+       ],
+       [
+        60,
+        0
+       ]
+      ],
+      "z": [
+       [
+        0,
+        0
+       ],
+       [
+        60,
+        0
+       ]
+      ]
+     }
+    },
+    "ring.01.L": {
+     "rotation_euler_deg": {
+      "x": [
+       [
+        0,
+        40
+       ],
+       [
+        60,
+        40
+       ]
+      ],
+      "y": [
+       [
+        0,
+        0
+       ],
+       [
+        60,
+        0
+       ]
+      ],
+      "z": [
+       [
+        0,
+        0
+       ],
+       [
+        60,
+        0
+       ]
+      ]
+     }
+    },
+    "ring.01.R": {
+     "rotation_euler_deg": {
+      "x": [
+       [
+        0,
+        62.4
+       ],
+       [
+        60,
+        62.4
+       ]
+      ],
+      "y": [
+       [
+        0,
+        0
+       ],
+       [
+        60,
+        0
+       ]
+      ],
+      "z": [
+       [
+        0,
+        0
+       ],
+       [
+        60,
+        0
+       ]
+      ]
+     }
+    },
+    "ring.02.L": {
+     "rotation_euler_deg": {
+      "x": [
+       [
+        0,
+        50
+       ],
+       [
+        60,
+        50
+       ]
+      ],
+      "y": [
+       [
+        0,
+        0
+       ],
+       [
+        60,
+        0
+       ]
+      ],
+      "z": [
+       [
+        0,
+        0
+       ],
+       [
+        60,
+        0
+       ]
+      ]
+     }
+    },
+    "ring.02.R": {
+     "rotation_euler_deg": {
+      "x": [
+       [
+        0,
+        78
+       ],
+       [
+        60,
+        78
+       ]
+      ],
+      "y": [
+       [
+        0,
+        0
+       ],
+       [
+        60,
+        0
+       ]
+      ],
+      "z": [
+       [
+        0,
+        0
+       ],
+       [
+        60,
+        0
+       ]
+      ]
+     }
+    },
+    "ring.03.L": {
+     "rotation_euler_deg": {
+      "x": [
+       [
+        0,
+        35
+       ],
+       [
+        60,
+        35
+       ]
+      ],
+      "y": [
+       [
+        0,
+        0
+       ],
+       [
+        60,
+        0
+       ]
+      ],
+      "z": [
+       [
+        0,
+        0
+       ],
+       [
+        60,
+        0
+       ]
+      ]
+     }
+    },
+    "ring.03.R": {
+     "rotation_euler_deg": {
+      "x": [
+       [
+        0,
+        54.6
+       ],
+       [
+        60,
+        54.6
+       ]
+      ],
+      "y": [
+       [
+        0,
+        0
+       ],
+       [
+        60,
+        0
+       ]
+      ],
+      "z": [
+       [
+        0,
+        0
+       ],
+       [
+        60,
+        0
+       ]
+      ]
+     }
+    },
+    "pinky.01.L": {
+     "rotation_euler_deg": {
+      "x": [
+       [
+        0,
+        40
+       ],
+       [
+        60,
+        40
+       ]
+      ],
+      "y": [
+       [
+        0,
+        0
+       ],
+       [
+        60,
+        0
+       ]
+      ],
+      "z": [
+       [
+        0,
+        0
+       ],
+       [
+        60,
+        0
+       ]
+      ]
+     }
+    },
+    "pinky.01.R": {
+     "rotation_euler_deg": {
+      "x": [
+       [
+        0,
+        62.4
+       ],
+       [
+        60,
+        62.4
+       ]
+      ],
+      "y": [
+       [
+        0,
+        0
+       ],
+       [
+        60,
+        0
+       ]
+      ],
+      "z": [
+       [
+        0,
+        0
+       ],
+       [
+        60,
+        0
+       ]
+      ]
+     }
+    },
+    "pinky.02.L": {
+     "rotation_euler_deg": {
+      "x": [
+       [
+        0,
+        50
+       ],
+       [
+        60,
+        50
+       ]
+      ],
+      "y": [
+       [
+        0,
+        0
+       ],
+       [
+        60,
+        0
+       ]
+      ],
+      "z": [
+       [
+        0,
+        0
+       ],
+       [
+        60,
+        0
+       ]
+      ]
+     }
+    },
+    "pinky.02.R": {
+     "rotation_euler_deg": {
+      "x": [
+       [
+        0,
+        78
+       ],
+       [
+        60,
+        78
+       ]
+      ],
+      "y": [
+       [
+        0,
+        0
+       ],
+       [
+        60,
+        0
+       ]
+      ],
+      "z": [
+       [
+        0,
+        0
+       ],
+       [
+        60,
+        0
+       ]
+      ]
+     }
+    },
+    "pinky.03.L": {
+     "rotation_euler_deg": {
+      "x": [
+       [
+        0,
+        35
+       ],
+       [
+        60,
+        35
+       ]
+      ],
+      "y": [
+       [
+        0,
+        0
+       ],
+       [
+        60,
+        0
+       ]
+      ],
+      "z": [
+       [
+        0,
+        0
+       ],
+       [
+        60,
+        0
+       ]
+      ]
+     }
+    },
+    "pinky.03.R": {
+     "rotation_euler_deg": {
+      "x": [
+       [
+        0,
+        54.6
+       ],
+       [
+        60,
+        54.6
+       ]
+      ],
+      "y": [
+       [
+        0,
+        0
+       ],
+       [
+        60,
+        0
+       ]
+      ],
+      "z": [
+       [
+        0,
+        0
+       ],
+       [
+        60,
+        0
+       ]
+      ]
+     }
+    },
+    "thumb.01.L": {
+     "rotation_euler_deg": {
+      "x": [
+       [
+        0,
+        7.5
+       ],
+       [
+        60,
+        7.5
+       ]
+      ],
+      "y": [
+       [
+        0,
+        0
+       ],
+       [
+        60,
+        0
+       ]
+      ],
+      "z": [
+       [
+        0,
+        0
+       ],
+       [
+        60,
+        0
+       ]
+      ]
+     }
+    },
+    "thumb.01.R": {
+     "rotation_euler_deg": {
+      "x": [
+       [
+        0,
+        10.5
+       ],
+       [
+        60,
+        10.5
+       ]
+      ],
+      "y": [
+       [
+        0,
+        0
+       ],
+       [
+        60,
+        0
+       ]
+      ],
+      "z": [
+       [
+        0,
+        0
+       ],
+       [
+        60,
+        0
+       ]
+      ]
+     }
+    },
+    "thumb.02.L": {
+     "rotation_euler_deg": {
+      "x": [
+       [
+        0,
+        20
+       ],
+       [
+        60,
+        20
+       ]
+      ],
+      "y": [
+       [
+        0,
+        0
+       ],
+       [
+        60,
+        0
+       ]
+      ],
+      "z": [
+       [
+        0,
+        0
+       ],
+       [
+        60,
+        0
+       ]
+      ]
+     }
+    },
+    "thumb.02.R": {
+     "rotation_euler_deg": {
+      "x": [
+       [
+        0,
+        28
+       ],
+       [
+        60,
+        28
+       ]
+      ],
+      "y": [
+       [
+        0,
+        0
+       ],
+       [
+        60,
+        0
+       ]
+      ],
+      "z": [
+       [
+        0,
+        0
+       ],
+       [
+        60,
+        0
+       ]
+      ]
+     }
+    },
+    "thumb.03.L": {
+     "rotation_euler_deg": {
+      "x": [
+       [
+        0,
+        20
+       ],
+       [
+        60,
+        20
+       ]
+      ],
+      "y": [
+       [
+        0,
+        0
+       ],
+       [
+        60,
+        0
+       ]
+      ],
+      "z": [
+       [
+        0,
+        0
+       ],
+       [
+        60,
+        0
+       ]
+      ]
+     }
+    },
+    "thumb.03.R": {
+     "rotation_euler_deg": {
+      "x": [
+       [
+        0,
+        28
+       ],
+       [
+        60,
+        28
+       ]
+      ],
+      "y": [
+       [
+        0,
+        0
+       ],
+       [
+        60,
+        0
+       ]
+      ],
+      "z": [
+       [
+        0,
+        0
+       ],
+       [
+        60,
+        0
+       ]
+      ]
+     }
+    }
+   }
+  },
+  {
+   "name": "vm_walk",
+   "fps": 30,
+   "frame_start": 0,
+   "frame_end": 24,
+   "loop": true,
+   "notes": "Viewmodel walk bob: figure-8 weapon sway, dips on each footfall (frame 0 and half-cycle).",
+   "markers": [
+    {
+     "frame": 0,
+     "name": "step_L"
+    },
+    {
+     "frame": 12,
+     "name": "step_R"
+    }
+   ],
+   "bones": {
+    "weapon": {
+     "location_m": {
+      "x": [
+       [
+        0,
+        0
+       ],
+       [
+        3,
+        0.00849
+       ],
+       [
+        6,
+        0.012
+       ],
+       [
+        9,
+        0.00849
+       ],
+       [
+        12,
+        0
+       ],
+       [
+        15,
+        -0.00849
+       ],
+       [
+        18,
+        -0.012
+       ],
+       [
+        21,
+        -0.00849
+       ],
+       [
+        24,
+        0
+       ]
+      ],
+      "y": [
+       [
+        0,
+        0.004
+       ],
+       [
+        3,
+        0
+       ],
+       [
+        6,
+        -0.004
+       ],
+       [
+        9,
+        0
+       ],
+       [
+        12,
+        0.004
+       ],
+       [
+        15,
+        0
+       ],
+       [
+        18,
+        -0.004
+       ],
+       [
+        21,
+        0
+       ],
+       [
+        24,
+        0.004
+       ]
+      ],
+      "z": [
+       [
+        0,
+        -0.009
+       ],
+       [
+        3,
+        0
+       ],
+       [
+        6,
+        0.009
+       ],
+       [
+        9,
+        0
+       ],
+       [
+        12,
+        -0.009
+       ],
+       [
+        15,
+        0
+       ],
+       [
+        18,
+        0.009
+       ],
+       [
+        21,
+        0
+       ],
+       [
+        24,
+        -0.009
+       ]
+      ]
+     },
+     "rotation_euler_deg": {
+      "x": [
+       [
+        0,
+        0.8
+       ],
+       [
+        3,
+        0
+       ],
+       [
+        6,
+        -0.8
+       ],
+       [
+        9,
+        0
+       ],
+       [
+        12,
+        0.8
+       ],
+       [
+        15,
+        0
+       ],
+       [
+        18,
+        -0.8
+       ],
+       [
+        21,
+        0
+       ],
+       [
+        24,
+        0.8
+       ]
+      ],
+      "y": [
+       [
+        0,
+        0
+       ],
+       [
+        3,
+        1.061
+       ],
+       [
+        6,
+        1.5
+       ],
+       [
+        9,
+        1.061
+       ],
+       [
+        12,
+        0
+       ],
+       [
+        15,
+        -1.061
+       ],
+       [
+        18,
+        -1.5
+       ],
+       [
+        21,
+        -1.061
+       ],
+       [
+        24,
+        0
+       ]
+      ],
+      "z": [
+       [
+        0,
+        0
+       ],
+       [
+        3,
+        0.707
+       ],
+       [
+        6,
+        1
+       ],
+       [
+        9,
+        0.707
+       ],
+       [
+        12,
+        0
+       ],
+       [
+        15,
+        -0.707
+       ],
+       [
+        18,
+        -1
+       ],
+       [
+        21,
+        -0.707
+       ],
+       [
+        24,
+        0
+       ]
+      ]
+     }
+    },
+    "camera": {
+     "location_m": {
+      "x": [
+       [
+        0,
+        0
+       ],
+       [
+        24,
+        0
+       ]
+      ],
+      "y": [
+       [
+        0,
+        0
+       ],
+       [
+        24,
+        0
+       ]
+      ],
+      "z": [
+       [
+        0,
+        0
+       ],
+       [
+        24,
+        0
+       ]
+      ]
+     },
+     "rotation_euler_deg": {
+      "x": [
+       [
+        0,
+        0.4
+       ],
+       [
+        3,
+        0
+       ],
+       [
+        6,
+        -0.4
+       ],
+       [
+        9,
+        0
+       ],
+       [
+        12,
+        0.4
+       ],
+       [
+        15,
+        0
+       ],
+       [
+        18,
+        -0.4
+       ],
+       [
+        21,
+        0
+       ],
+       [
+        24,
+        0.4
+       ]
+      ],
+      "y": [
+       [
+        0,
+        0
+       ],
+       [
+        3,
+        0.283
+       ],
+       [
+        6,
+        0.4
+       ],
+       [
+        9,
+        0.283
+       ],
+       [
+        12,
+        0
+       ],
+       [
+        15,
+        -0.283
+       ],
+       [
+        18,
+        -0.4
+       ],
+       [
+        21,
+        -0.283
+       ],
+       [
+        24,
+        0
+       ]
+      ],
+      "z": [
+       [
+        0,
+        0
+       ],
+       [
+        24,
+        0
+       ]
+      ]
+     }
+    },
+    "upper_arm.L": {
+     "rotation_euler_deg": {
+      "x": [
+       [
+        0,
+        8.825
+       ],
+       [
+        3,
+        9.192
+       ],
+       [
+        6,
+        9.177
+       ],
+       [
+        9,
+        9.192
+       ],
+       [
+        12,
+        8.825
+       ],
+       [
+        15,
+        7.768
+       ],
+       [
+        18,
+        7.281
+       ],
+       [
+        21,
+        7.768
+       ],
+       [
+        24,
+        8.825
+       ]
+      ],
+      "y": [
+       [
+        0,
+        10.71
+       ],
+       [
+        3,
+        10.81
+       ],
+       [
+        6,
+        10.837
+       ],
+       [
+        9,
+        10.81
+       ],
+       [
+        12,
+        10.71
+       ],
+       [
+        15,
+        10.557
+       ],
+       [
+        18,
+        10.485
+       ],
+       [
+        21,
+        10.557
+       ],
+       [
+        24,
+        10.71
+       ]
+      ],
+      "z": [
+       [
+        0,
+        -14.494
+       ],
+       [
+        3,
+        -15.098
+       ],
+       [
+        6,
+        -15.262
+       ],
+       [
+        9,
+        -15.098
+       ],
+       [
+        12,
+        -14.494
+       ],
+       [
+        15,
+        -13.553
+       ],
+       [
+        18,
+        -13.103
+       ],
+       [
+        21,
+        -13.553
+       ],
+       [
+        24,
+        -14.494
+       ]
+      ]
+     }
+    },
+    "upper_arm.R": {
+     "rotation_euler_deg": {
+      "x": [
+       [
+        0,
+        -32.732
+       ],
+       [
+        3,
+        -31.208
+       ],
+       [
+        6,
+        -29.43
+       ],
+       [
+        9,
+        -31.208
+       ],
+       [
+        12,
+        -32.732
+       ],
+       [
+        15,
+        -30.605
+       ],
+       [
+        18,
+        -28.553
+       ],
+       [
+        21,
+        -30.605
+       ],
+       [
+        24,
+        -32.732
+       ]
+      ],
+      "y": [
+       [
+        0,
+        -7.247
+       ],
+       [
+        3,
+        -6.204
+       ],
+       [
+        6,
+        -5.426
+       ],
+       [
+        9,
+        -6.204
+       ],
+       [
+        12,
+        -7.247
+       ],
+       [
+        15,
+        -7.237
+       ],
+       [
+        18,
+        -6.94
+       ],
+       [
+        21,
+        -7.237
+       ],
+       [
+        24,
+        -7.247
+       ]
+      ],
+      "z": [
+       [
+        0,
+        -19.079
+       ],
+       [
+        3,
+        -21.105
+       ],
+       [
+        6,
+        -22.181
+       ],
+       [
+        9,
+        -21.105
+       ],
+       [
+        12,
+        -19.079
+       ],
+       [
+        15,
+        -17.731
+       ],
+       [
+        18,
+        -17.322
+       ],
+       [
+        21,
+        -17.731
+       ],
+       [
+        24,
+        -19.079
+       ]
+      ]
+     }
+    },
+    "forearm.L": {
+     "rotation_euler_deg": {
+      "x": [
+       [
+        0,
+        -9.791
+       ],
+       [
+        3,
+        -9.099
+       ],
+       [
+        6,
+        -7.596
+       ],
+       [
+        9,
+        -9.099
+       ],
+       [
+        12,
+        -9.791
+       ],
+       [
+        15,
+        -6.123
+       ],
+       [
+        18,
+        -3.61
+       ],
+       [
+        21,
+        -6.123
+       ],
+       [
+        24,
+        -9.791
+       ]
+      ],
+      "y": [
+       [
+        0,
+        0.223
+       ],
+       [
+        3,
+        0.192
+       ],
+       [
+        6,
+        0.134
+       ],
+       [
+        9,
+        0.192
+       ],
+       [
+        12,
+        0.223
+       ],
+       [
+        15,
+        0.087
+       ],
+       [
+        18,
+        0.03
+       ],
+       [
+        21,
+        0.087
+       ],
+       [
+        24,
+        0.223
+       ]
+      ],
+      "z": [
+       [
+        0,
+        2.6
+       ],
+       [
+        3,
+        2.418
+       ],
+       [
+        6,
+        2.021
+       ],
+       [
+        9,
+        2.418
+       ],
+       [
+        12,
+        2.6
+       ],
+       [
+        15,
+        1.63
+       ],
+       [
+        18,
+        0.962
+       ],
+       [
+        21,
+        1.63
+       ],
+       [
+        24,
+        2.6
+       ]
+      ]
+     }
+    },
+    "forearm.R": {
+     "rotation_euler_deg": {
+      "x": [
+       [
+        0,
+        78.348
+       ],
+       [
+        3,
+        79.001
+       ],
+       [
+        6,
+        79.512
+       ],
+       [
+        9,
+        79.001
+       ],
+       [
+        12,
+        78.348
+       ],
+       [
+        15,
+        78.81
+       ],
+       [
+        18,
+        79.228
+       ],
+       [
+        21,
+        78.81
+       ],
+       [
+        24,
+        78.348
+       ]
+      ],
+      "y": [
+       [
+        0,
+        -12.364
+       ],
+       [
+        3,
+        -12.536
+       ],
+       [
+        6,
+        -12.672
+       ],
+       [
+        9,
+        -12.536
+       ],
+       [
+        12,
+        -12.364
+       ],
+       [
+        15,
+        -12.486
+       ],
+       [
+        18,
+        -12.597
+       ],
+       [
+        21,
+        -12.486
+       ],
+       [
+        24,
+        -12.364
+       ]
+      ],
+      "z": [
+       [
+        0,
+        15.144
+       ],
+       [
+        3,
+        15.179
+       ],
+       [
+        6,
+        15.205
+       ],
+       [
+        9,
+        15.179
+       ],
+       [
+        12,
+        15.144
+       ],
+       [
+        15,
+        15.169
+       ],
+       [
+        18,
+        15.191
+       ],
+       [
+        21,
+        15.169
+       ],
+       [
+        24,
+        15.144
+       ]
+      ]
+     }
+    },
+    "hand.L": {
+     "rotation_euler_deg": {
+      "x": [
+       [
+        0,
+        7.451
+       ],
+       [
+        3,
+        5.758
+       ],
+       [
+        6,
+        4.778
+       ],
+       [
+        9,
+        5.758
+       ],
+       [
+        12,
+        7.451
+       ],
+       [
+        15,
+        8.288
+       ],
+       [
+        18,
+        8.449
+       ],
+       [
+        21,
+        8.288
+       ],
+       [
+        24,
+        7.451
+       ]
+      ],
+      "y": [
+       [
+        0,
+        -47.711
+       ],
+       [
+        3,
+        -46.669
+       ],
+       [
+        6,
+        -46.361
+       ],
+       [
+        9,
+        -46.669
+       ],
+       [
+        12,
+        -47.711
+       ],
+       [
+        15,
+        -49.082
+       ],
+       [
+        18,
+        -49.769
+       ],
+       [
+        21,
+        -49.082
+       ],
+       [
+        24,
+        -47.711
+       ]
+      ],
+      "z": [
+       [
+        0,
+        4.696
+       ],
+       [
+        3,
+        3.537
+       ],
+       [
+        6,
+        1.777
+       ],
+       [
+        9,
+        3.537
+       ],
+       [
+        12,
+        4.696
+       ],
+       [
+        15,
+        1.336
+       ],
+       [
+        18,
+        -1.297
+       ],
+       [
+        21,
+        1.336
+       ],
+       [
+        24,
+        4.696
+       ]
+      ]
+     }
+    },
+    "hand.R": {
+     "rotation_euler_deg": {
+      "x": [
+       [
+        0,
+        -7.438
+       ],
+       [
+        3,
+        -6.227
+       ],
+       [
+        6,
+        -5.573
+       ],
+       [
+        9,
+        -6.227
+       ],
+       [
+        12,
+        -7.438
+       ],
+       [
+        15,
+        -8.546
+       ],
+       [
+        18,
+        -9.021
+       ],
+       [
+        21,
+        -8.546
+       ],
+       [
+        24,
+        -7.438
+       ]
+      ],
+      "y": [
+       [
+        0,
+        2.531
+       ],
+       [
+        3,
+        5.544
+       ],
+       [
+        6,
+        7.21
+       ],
+       [
+        9,
+        5.544
+       ],
+       [
+        12,
+        2.531
+       ],
+       [
+        15,
+        0.824
+       ],
+       [
+        18,
+        0.54
+       ],
+       [
+        21,
+        0.824
+       ],
+       [
+        24,
+        2.531
+       ]
+      ],
+      "z": [
+       [
+        0,
+        9.258
+       ],
+       [
+        3,
+        11.913
+       ],
+       [
+        6,
+        14.913
+       ],
+       [
+        9,
+        11.913
+       ],
+       [
+        12,
+        9.258
+       ],
+       [
+        15,
+        13.055
+       ],
+       [
+        18,
+        16.502
+       ],
+       [
+        21,
+        13.055
+       ],
+       [
+        24,
+        9.258
+       ]
+      ]
+     }
+    },
+    "index.01.L": {
+     "rotation_euler_deg": {
+      "x": [
+       [
+        0,
+        36
+       ],
+       [
+        24,
+        36
+       ]
+      ],
+      "y": [
+       [
+        0,
+        0
+       ],
+       [
+        24,
+        0
+       ]
+      ],
+      "z": [
+       [
+        0,
+        0
+       ],
+       [
+        24,
+        0
+       ]
+      ]
+     }
+    },
+    "index.01.R": {
+     "rotation_euler_deg": {
+      "x": [
+       [
+        0,
+        17.6
+       ],
+       [
+        24,
+        17.6
+       ]
+      ],
+      "y": [
+       [
+        0,
+        0
+       ],
+       [
+        24,
+        0
+       ]
+      ],
+      "z": [
+       [
+        0,
+        0
+       ],
+       [
+        24,
+        0
+       ]
+      ]
+     }
+    },
+    "index.02.L": {
+     "rotation_euler_deg": {
+      "x": [
+       [
+        0,
+        45
+       ],
+       [
+        24,
+        45
+       ]
+      ],
+      "y": [
+       [
+        0,
+        0
+       ],
+       [
+        24,
+        0
+       ]
+      ],
+      "z": [
+       [
+        0,
+        0
+       ],
+       [
+        24,
+        0
+       ]
+      ]
+     }
+    },
+    "index.02.R": {
+     "rotation_euler_deg": {
+      "x": [
+       [
+        0,
+        22
+       ],
+       [
+        24,
+        22
+       ]
+      ],
+      "y": [
+       [
+        0,
+        0
+       ],
+       [
+        24,
+        0
+       ]
+      ],
+      "z": [
+       [
+        0,
+        0
+       ],
+       [
+        24,
+        0
+       ]
+      ]
+     }
+    },
+    "index.03.L": {
+     "rotation_euler_deg": {
+      "x": [
+       [
+        0,
+        31.5
+       ],
+       [
+        24,
+        31.5
+       ]
+      ],
+      "y": [
+       [
+        0,
+        0
+       ],
+       [
+        24,
+        0
+       ]
+      ],
+      "z": [
+       [
+        0,
+        0
+       ],
+       [
+        24,
+        0
+       ]
+      ]
+     }
+    },
+    "index.03.R": {
+     "rotation_euler_deg": {
+      "x": [
+       [
+        0,
+        15.4
+       ],
+       [
+        24,
+        15.4
+       ]
+      ],
+      "y": [
+       [
+        0,
+        0
+       ],
+       [
+        24,
+        0
+       ]
+      ],
+      "z": [
+       [
+        0,
+        0
+       ],
+       [
+        24,
+        0
+       ]
+      ]
+     }
+    },
+    "middle.01.L": {
+     "rotation_euler_deg": {
+      "x": [
+       [
+        0,
+        40
+       ],
+       [
+        24,
+        40
+       ]
+      ],
+      "y": [
+       [
+        0,
+        0
+       ],
+       [
+        24,
+        0
+       ]
+      ],
+      "z": [
+       [
+        0,
+        0
+       ],
+       [
+        24,
+        0
+       ]
+      ]
+     }
+    },
+    "middle.01.R": {
+     "rotation_euler_deg": {
+      "x": [
+       [
+        0,
+        62.4
+       ],
+       [
+        24,
+        62.4
+       ]
+      ],
+      "y": [
+       [
+        0,
+        0
+       ],
+       [
+        24,
+        0
+       ]
+      ],
+      "z": [
+       [
+        0,
+        0
+       ],
+       [
+        24,
+        0
+       ]
+      ]
+     }
+    },
+    "middle.02.L": {
+     "rotation_euler_deg": {
+      "x": [
+       [
+        0,
+        50
+       ],
+       [
+        24,
+        50
+       ]
+      ],
+      "y": [
+       [
+        0,
+        0
+       ],
+       [
+        24,
+        0
+       ]
+      ],
+      "z": [
+       [
+        0,
+        0
+       ],
+       [
+        24,
+        0
+       ]
+      ]
+     }
+    },
+    "middle.02.R": {
+     "rotation_euler_deg": {
+      "x": [
+       [
+        0,
+        78
+       ],
+       [
+        24,
+        78
+       ]
+      ],
+      "y": [
+       [
+        0,
+        0
+       ],
+       [
+        24,
+        0
+       ]
+      ],
+      "z": [
+       [
+        0,
+        0
+       ],
+       [
+        24,
+        0
+       ]
+      ]
+     }
+    },
+    "middle.03.L": {
+     "rotation_euler_deg": {
+      "x": [
+       [
+        0,
+        35
+       ],
+       [
+        24,
+        35
+       ]
+      ],
+      "y": [
+       [
+        0,
+        0
+       ],
+       [
+        24,
+        0
+       ]
+      ],
+      "z": [
+       [
+        0,
+        0
+       ],
+       [
+        24,
+        0
+       ]
+      ]
+     }
+    },
+    "middle.03.R": {
+     "rotation_euler_deg": {
+      "x": [
+       [
+        0,
+        54.6
+       ],
+       [
+        24,
+        54.6
+       ]
+      ],
+      "y": [
+       [
+        0,
+        0
+       ],
+       [
+        24,
+        0
+       ]
+      ],
+      "z": [
+       [
+        0,
+        0
+       ],
+       [
+        24,
+        0
+       ]
+      ]
+     }
+    },
+    "ring.01.L": {
+     "rotation_euler_deg": {
+      "x": [
+       [
+        0,
+        40
+       ],
+       [
+        24,
+        40
+       ]
+      ],
+      "y": [
+       [
+        0,
+        0
+       ],
+       [
+        24,
+        0
+       ]
+      ],
+      "z": [
+       [
+        0,
+        0
+       ],
+       [
+        24,
+        0
+       ]
+      ]
+     }
+    },
+    "ring.01.R": {
+     "rotation_euler_deg": {
+      "x": [
+       [
+        0,
+        62.4
+       ],
+       [
+        24,
+        62.4
+       ]
+      ],
+      "y": [
+       [
+        0,
+        0
+       ],
+       [
+        24,
+        0
+       ]
+      ],
+      "z": [
+       [
+        0,
+        0
+       ],
+       [
+        24,
+        0
+       ]
+      ]
+     }
+    },
+    "ring.02.L": {
+     "rotation_euler_deg": {
+      "x": [
+       [
+        0,
+        50
+       ],
+       [
+        24,
+        50
+       ]
+      ],
+      "y": [
+       [
+        0,
+        0
+       ],
+       [
+        24,
+        0
+       ]
+      ],
+      "z": [
+       [
+        0,
+        0
+       ],
+       [
+        24,
+        0
+       ]
+      ]
+     }
+    },
+    "ring.02.R": {
+     "rotation_euler_deg": {
+      "x": [
+       [
+        0,
+        78
+       ],
+       [
+        24,
+        78
+       ]
+      ],
+      "y": [
+       [
+        0,
+        0
+       ],
+       [
+        24,
+        0
+       ]
+      ],
+      "z": [
+       [
+        0,
+        0
+       ],
+       [
+        24,
+        0
+       ]
+      ]
+     }
+    },
+    "ring.03.L": {
+     "rotation_euler_deg": {
+      "x": [
+       [
+        0,
+        35
+       ],
+       [
+        24,
+        35
+       ]
+      ],
+      "y": [
+       [
+        0,
+        0
+       ],
+       [
+        24,
+        0
+       ]
+      ],
+      "z": [
+       [
+        0,
+        0
+       ],
+       [
+        24,
+        0
+       ]
+      ]
+     }
+    },
+    "ring.03.R": {
+     "rotation_euler_deg": {
+      "x": [
+       [
+        0,
+        54.6
+       ],
+       [
+        24,
+        54.6
+       ]
+      ],
+      "y": [
+       [
+        0,
+        0
+       ],
+       [
+        24,
+        0
+       ]
+      ],
+      "z": [
+       [
+        0,
+        0
+       ],
+       [
+        24,
+        0
+       ]
+      ]
+     }
+    },
+    "pinky.01.L": {
+     "rotation_euler_deg": {
+      "x": [
+       [
+        0,
+        40
+       ],
+       [
+        24,
+        40
+       ]
+      ],
+      "y": [
+       [
+        0,
+        0
+       ],
+       [
+        24,
+        0
+       ]
+      ],
+      "z": [
+       [
+        0,
+        0
+       ],
+       [
+        24,
+        0
+       ]
+      ]
+     }
+    },
+    "pinky.01.R": {
+     "rotation_euler_deg": {
+      "x": [
+       [
+        0,
+        62.4
+       ],
+       [
+        24,
+        62.4
+       ]
+      ],
+      "y": [
+       [
+        0,
+        0
+       ],
+       [
+        24,
+        0
+       ]
+      ],
+      "z": [
+       [
+        0,
+        0
+       ],
+       [
+        24,
+        0
+       ]
+      ]
+     }
+    },
+    "pinky.02.L": {
+     "rotation_euler_deg": {
+      "x": [
+       [
+        0,
+        50
+       ],
+       [
+        24,
+        50
+       ]
+      ],
+      "y": [
+       [
+        0,
+        0
+       ],
+       [
+        24,
+        0
+       ]
+      ],
+      "z": [
+       [
+        0,
+        0
+       ],
+       [
+        24,
+        0
+       ]
+      ]
+     }
+    },
+    "pinky.02.R": {
+     "rotation_euler_deg": {
+      "x": [
+       [
+        0,
+        78
+       ],
+       [
+        24,
+        78
+       ]
+      ],
+      "y": [
+       [
+        0,
+        0
+       ],
+       [
+        24,
+        0
+       ]
+      ],
+      "z": [
+       [
+        0,
+        0
+       ],
+       [
+        24,
+        0
+       ]
+      ]
+     }
+    },
+    "pinky.03.L": {
+     "rotation_euler_deg": {
+      "x": [
+       [
+        0,
+        35
+       ],
+       [
+        24,
+        35
+       ]
+      ],
+      "y": [
+       [
+        0,
+        0
+       ],
+       [
+        24,
+        0
+       ]
+      ],
+      "z": [
+       [
+        0,
+        0
+       ],
+       [
+        24,
+        0
+       ]
+      ]
+     }
+    },
+    "pinky.03.R": {
+     "rotation_euler_deg": {
+      "x": [
+       [
+        0,
+        54.6
+       ],
+       [
+        24,
+        54.6
+       ]
+      ],
+      "y": [
+       [
+        0,
+        0
+       ],
+       [
+        24,
+        0
+       ]
+      ],
+      "z": [
+       [
+        0,
+        0
+       ],
+       [
+        24,
+        0
+       ]
+      ]
+     }
+    },
+    "thumb.01.L": {
+     "rotation_euler_deg": {
+      "x": [
+       [
+        0,
+        7.5
+       ],
+       [
+        24,
+        7.5
+       ]
+      ],
+      "y": [
+       [
+        0,
+        0
+       ],
+       [
+        24,
+        0
+       ]
+      ],
+      "z": [
+       [
+        0,
+        0
+       ],
+       [
+        24,
+        0
+       ]
+      ]
+     }
+    },
+    "thumb.01.R": {
+     "rotation_euler_deg": {
+      "x": [
+       [
+        0,
+        10.5
+       ],
+       [
+        24,
+        10.5
+       ]
+      ],
+      "y": [
+       [
+        0,
+        0
+       ],
+       [
+        24,
+        0
+       ]
+      ],
+      "z": [
+       [
+        0,
+        0
+       ],
+       [
+        24,
+        0
+       ]
+      ]
+     }
+    },
+    "thumb.02.L": {
+     "rotation_euler_deg": {
+      "x": [
+       [
+        0,
+        20
+       ],
+       [
+        24,
+        20
+       ]
+      ],
+      "y": [
+       [
+        0,
+        0
+       ],
+       [
+        24,
+        0
+       ]
+      ],
+      "z": [
+       [
+        0,
+        0
+       ],
+       [
+        24,
+        0
+       ]
+      ]
+     }
+    },
+    "thumb.02.R": {
+     "rotation_euler_deg": {
+      "x": [
+       [
+        0,
+        28
+       ],
+       [
+        24,
+        28
+       ]
+      ],
+      "y": [
+       [
+        0,
+        0
+       ],
+       [
+        24,
+        0
+       ]
+      ],
+      "z": [
+       [
+        0,
+        0
+       ],
+       [
+        24,
+        0
+       ]
+      ]
+     }
+    },
+    "thumb.03.L": {
+     "rotation_euler_deg": {
+      "x": [
+       [
+        0,
+        20
+       ],
+       [
+        24,
+        20
+       ]
+      ],
+      "y": [
+       [
+        0,
+        0
+       ],
+       [
+        24,
+        0
+       ]
+      ],
+      "z": [
+       [
+        0,
+        0
+       ],
+       [
+        24,
+        0
+       ]
+      ]
+     }
+    },
+    "thumb.03.R": {
+     "rotation_euler_deg": {
+      "x": [
+       [
+        0,
+        28
+       ],
+       [
+        24,
+        28
+       ]
+      ],
+      "y": [
+       [
+        0,
+        0
+       ],
+       [
+        24,
+        0
+       ]
+      ],
+      "z": [
+       [
+        0,
+        0
+       ],
+       [
+        24,
+        0
+       ]
+      ]
+     }
+    }
+   }
+  },
+  {
+   "name": "vm_fire",
+   "fps": 30,
+   "frame_start": 0,
+   "frame_end": 12,
+   "loop": false,
+   "notes": "Single shot recoil: weapon kicks back and muzzle-up, camera kicks, then settles with a small overshoot.",
+   "markers": [
+    {
+     "frame": 0,
+     "name": "shot"
+    }
+   ],
+   "bones": {
+    "weapon": {
+     "location_m": {
+      "x": [
+       [
+        0,
+        0
+       ]
+      ],
+      "y": [
+       [
+        0,
+        0
+       ],
+       [
+        1,
+        -0.03
+       ],
+       [
+        2,
+        -0.038
+       ],
+       [
+        5,
+        -0.014
+       ],
+       [
+        9,
+        0.002
+       ],
+       [
+        12,
+        0
+       ]
+      ],
+      "z": [
+       [
+        0,
+        0
+       ],
+       [
+        1,
+        0.004
+       ],
+       [
+        2,
+        0.006
+       ],
+       [
+        5,
+        0.002
+       ],
+       [
+        9,
+        -0.001
+       ],
+       [
+        12,
+        0
+       ]
+      ]
+     },
+     "rotation_euler_deg": {
+      "x": [
+       [
+        0,
+        0
+       ],
+       [
+        1,
+        5
+       ],
+       [
+        2,
+        8
+       ],
+       [
+        5,
+        3
+       ],
+       [
+        9,
+        -0.6
+       ],
+       [
+        12,
+        0
+       ]
+      ],
+      "y": [
+       [
+        0,
+        0
+       ],
+       [
+        1,
+        0.5
+       ],
+       [
+        2,
+        1
+       ],
+       [
+        5,
+        0.3
+       ],
+       [
+        9,
+        0
+       ],
+       [
+        12,
+        0
+       ]
+      ],
+      "z": [
+       [
+        0,
+        0
+       ],
+       [
+        1,
+        0
+       ],
+       [
+        2,
+        0.5
+       ],
+       [
+        5,
+        0.2
+       ],
+       [
+        9,
+        0
+       ],
+       [
+        12,
+        0
+       ]
+      ]
+     }
+    },
+    "camera": {
+     "location_m": {
+      "x": [
+       [
+        0,
+        0
+       ]
+      ],
+      "y": [
+       [
+        0,
+        0
+       ]
+      ],
+      "z": [
+       [
+        0,
+        0
+       ]
+      ]
+     },
+     "rotation_euler_deg": {
+      "x": [
+       [
+        0,
+        0
+       ],
+       [
+        1,
+        1.2
+       ],
+       [
+        2,
+        1.6
+       ],
+       [
+        5,
+        0.6
+       ],
+       [
+        9,
+        -0.1
+       ],
+       [
+        12,
+        0
+       ]
+      ],
+      "y": [
+       [
+        0,
+        0
+       ],
+       [
+        1,
+        0
+       ],
+       [
+        2,
+        0.2
+       ],
+       [
+        5,
+        0
+       ],
+       [
+        9,
+        0
+       ],
+       [
+        12,
+        0
+       ]
+      ],
+      "z": [
+       [
+        0,
+        0
+       ]
+      ]
+     }
+    },
+    "upper_arm.L": {
+     "rotation_euler_deg": {
+      "x": [
+       [
+        0,
+        8.461
+       ],
+       [
+        1,
+        4.612
+       ],
+       [
+        2,
+        4.643
+       ],
+       [
+        5,
+        6.682
+       ],
+       [
+        9,
+        8.549
+       ],
+       [
+        12,
+        8.461
+       ]
+      ],
+      "y": [
+       [
+        0,
+        10.683
+       ],
+       [
+        1,
+        10.642
+       ],
+       [
+        2,
+        10.599
+       ],
+       [
+        5,
+        10.628
+       ],
+       [
+        9,
+        10.692
+       ],
+       [
+        12,
+        10.683
+       ]
+      ],
+      "z": [
+       [
+        0,
+        -14.32
+       ],
+       [
+        1,
+        -13.728
+       ],
+       [
+        2,
+        -13.475
+       ],
+       [
+        5,
+        -13.882
+       ],
+       [
+        9,
+        -14.38
+       ],
+       [
+        12,
+        -14.32
+       ]
+      ]
+     }
+    },
+    "upper_arm.R": {
+     "rotation_euler_deg": {
+      "x": [
+       [
+        0,
+        -30.907
+       ],
+       [
+        1,
+        -33.14
+       ],
+       [
+        2,
+        -33.841
+       ],
+       [
+        5,
+        -32.102
+       ],
+       [
+        9,
+        -30.855
+       ],
+       [
+        12,
+        -30.907
+       ]
+      ],
+      "y": [
+       [
+        0,
+        -6.727
+       ],
+       [
+        1,
+        -7.125
+       ],
+       [
+        2,
+        -7.271
+       ],
+       [
+        5,
+        -6.937
+       ],
+       [
+        9,
+        -6.727
+       ],
+       [
+        12,
+        -6.727
+       ]
+      ],
+      "z": [
+       [
+        0,
+        -19.426
+       ],
+       [
+        1,
+        -19.703
+       ],
+       [
+        2,
+        -19.74
+       ],
+       [
+        5,
+        -19.577
+       ],
+       [
+        9,
+        -19.391
+       ],
+       [
+        12,
+        -19.426
+       ]
+      ]
+     }
+    },
+    "forearm.L": {
+     "rotation_euler_deg": {
+      "x": [
+       [
+        0,
+        -7.569
+       ],
+       [
+        1,
+        4.698
+       ],
+       [
+        2,
+        7.232
+       ],
+       [
+        5,
+        -1.469
+       ],
+       [
+        9,
+        -8.335
+       ],
+       [
+        12,
+        -7.569
+       ]
+      ],
+      "y": [
+       [
+        0,
+        0.133
+       ],
+       [
+        1,
+        0.051
+       ],
+       [
+        2,
+        0.122
+       ],
+       [
+        5,
+        0.005
+       ],
+       [
+        9,
+        0.161
+       ],
+       [
+        12,
+        0.133
+       ]
+      ],
+      "z": [
+       [
+        0,
+        2.014
+       ],
+       [
+        1,
+        -1.252
+       ],
+       [
+        2,
+        -1.924
+       ],
+       [
+        5,
+        0.392
+       ],
+       [
+        9,
+        2.216
+       ],
+       [
+        12,
+        2.014
+       ]
+      ]
+     }
+    },
+    "forearm.R": {
+     "rotation_euler_deg": {
+      "x": [
+       [
+        0,
+        78.933
+       ],
+       [
+        1,
+        84.314
+       ],
+       [
+        2,
+        85.411
+       ],
+       [
+        5,
+        81.377
+       ],
+       [
+        9,
+        78.625
+       ],
+       [
+        12,
+        78.933
+       ]
+      ],
+      "y": [
+       [
+        0,
+        -12.518
+       ],
+       [
+        1,
+        -13.951
+       ],
+       [
+        2,
+        -14.244
+       ],
+       [
+        5,
+        -13.167
+       ],
+       [
+        9,
+        -12.437
+       ],
+       [
+        12,
+        -12.518
+       ]
+      ],
+      "z": [
+       [
+        0,
+        15.176
+       ],
+       [
+        1,
+        15.392
+       ],
+       [
+        2,
+        15.419
+       ],
+       [
+        5,
+        15.291
+       ],
+       [
+        9,
+        15.159
+       ],
+       [
+        12,
+        15.176
+       ]
+      ]
+     }
+    },
+    "hand.L": {
+     "rotation_euler_deg": {
+      "x": [
+       [
+        0,
+        6.994
+       ],
+       [
+        1,
+        3.748
+       ],
+       [
+        2,
+        2.995
+       ],
+       [
+        5,
+        5.214
+       ],
+       [
+        9,
+        7.215
+       ],
+       [
+        12,
+        6.994
+       ]
+      ],
+      "y": [
+       [
+        0,
+        -47.873
+       ],
+       [
+        1,
+        -44.628
+       ],
+       [
+        2,
+        -42.714
+       ],
+       [
+        5,
+        -46.039
+       ],
+       [
+        9,
+        -48.143
+       ],
+       [
+        12,
+        -47.873
+       ]
+      ],
+      "z": [
+       [
+        0,
+        2.455
+       ],
+       [
+        1,
+        0.824
+       ],
+       [
+        2,
+        1.278
+       ],
+       [
+        5,
+        2.115
+       ],
+       [
+        9,
+        2.405
+       ],
+       [
+        12,
+        2.455
+       ]
+      ]
+     }
+    },
+    "hand.R": {
+     "rotation_euler_deg": {
+      "x": [
+       [
+        0,
+        -7.386
+       ],
+       [
+        1,
+        -8.889
+       ],
+       [
+        2,
+        -9.203
+       ],
+       [
+        5,
+        -7.99
+       ],
+       [
+        9,
+        -7.309
+       ],
+       [
+        12,
+        -7.386
+       ]
+      ],
+      "y": [
+       [
+        0,
+        3.181
+       ],
+       [
+        1,
+        2.083
+       ],
+       [
+        2,
+        1.893
+       ],
+       [
+        5,
+        2.71
+       ],
+       [
+        9,
+        3.307
+       ],
+       [
+        12,
+        3.181
+       ]
+      ],
+      "z": [
+       [
+        0,
+        12.453
+       ],
+       [
+        1,
+        10.646
+       ],
+       [
+        2,
+        7.961
+       ],
+       [
+        5,
+        10.692
+       ],
+       [
+        9,
+        12.785
+       ],
+       [
+        12,
+        12.453
+       ]
+      ]
+     }
+    },
+    "index.01.L": {
+     "rotation_euler_deg": {
+      "x": [
+       [
+        0,
+        36
+       ]
+      ],
+      "y": [
+       [
+        0,
+        0
+       ]
+      ],
+      "z": [
+       [
+        0,
+        0
+       ]
+      ]
+     }
+    },
+    "index.01.R": {
+     "rotation_euler_deg": {
+      "x": [
+       [
+        0,
+        17.6
+       ]
+      ],
+      "y": [
+       [
+        0,
+        0
+       ]
+      ],
+      "z": [
+       [
+        0,
+        0
+       ]
+      ]
+     }
+    },
+    "index.02.L": {
+     "rotation_euler_deg": {
+      "x": [
+       [
+        0,
+        45
+       ]
+      ],
+      "y": [
+       [
+        0,
+        0
+       ]
+      ],
+      "z": [
+       [
+        0,
+        0
+       ]
+      ]
+     }
+    },
+    "index.02.R": {
+     "rotation_euler_deg": {
+      "x": [
+       [
+        0,
+        22
+       ]
+      ],
+      "y": [
+       [
+        0,
+        0
+       ]
+      ],
+      "z": [
+       [
+        0,
+        0
+       ]
+      ]
+     }
+    },
+    "index.03.L": {
+     "rotation_euler_deg": {
+      "x": [
+       [
+        0,
+        31.5
+       ]
+      ],
+      "y": [
+       [
+        0,
+        0
+       ]
+      ],
+      "z": [
+       [
+        0,
+        0
+       ]
+      ]
+     }
+    },
+    "index.03.R": {
+     "rotation_euler_deg": {
+      "x": [
+       [
+        0,
+        15.4
+       ]
+      ],
+      "y": [
+       [
+        0,
+        0
+       ]
+      ],
+      "z": [
+       [
+        0,
+        0
+       ]
+      ]
+     }
+    },
+    "middle.01.L": {
+     "rotation_euler_deg": {
+      "x": [
+       [
+        0,
+        40
+       ]
+      ],
+      "y": [
+       [
+        0,
+        0
+       ]
+      ],
+      "z": [
+       [
+        0,
+        0
+       ]
+      ]
+     }
+    },
+    "middle.01.R": {
+     "rotation_euler_deg": {
+      "x": [
+       [
+        0,
+        62.4
+       ]
+      ],
+      "y": [
+       [
+        0,
+        0
+       ]
+      ],
+      "z": [
+       [
+        0,
+        0
+       ]
+      ]
+     }
+    },
+    "middle.02.L": {
+     "rotation_euler_deg": {
+      "x": [
+       [
+        0,
+        50
+       ]
+      ],
+      "y": [
+       [
+        0,
+        0
+       ]
+      ],
+      "z": [
+       [
+        0,
+        0
+       ]
+      ]
+     }
+    },
+    "middle.02.R": {
+     "rotation_euler_deg": {
+      "x": [
+       [
+        0,
+        78
+       ]
+      ],
+      "y": [
+       [
+        0,
+        0
+       ]
+      ],
+      "z": [
+       [
+        0,
+        0
+       ]
+      ]
+     }
+    },
+    "middle.03.L": {
+     "rotation_euler_deg": {
+      "x": [
+       [
+        0,
+        35
+       ]
+      ],
+      "y": [
+       [
+        0,
+        0
+       ]
+      ],
+      "z": [
+       [
+        0,
+        0
+       ]
+      ]
+     }
+    },
+    "middle.03.R": {
+     "rotation_euler_deg": {
+      "x": [
+       [
+        0,
+        54.6
+       ]
+      ],
+      "y": [
+       [
+        0,
+        0
+       ]
+      ],
+      "z": [
+       [
+        0,
+        0
+       ]
+      ]
+     }
+    },
+    "ring.01.L": {
+     "rotation_euler_deg": {
+      "x": [
+       [
+        0,
+        40
+       ]
+      ],
+      "y": [
+       [
+        0,
+        0
+       ]
+      ],
+      "z": [
+       [
+        0,
+        0
+       ]
+      ]
+     }
+    },
+    "ring.01.R": {
+     "rotation_euler_deg": {
+      "x": [
+       [
+        0,
+        62.4
+       ]
+      ],
+      "y": [
+       [
+        0,
+        0
+       ]
+      ],
+      "z": [
+       [
+        0,
+        0
+       ]
+      ]
+     }
+    },
+    "ring.02.L": {
+     "rotation_euler_deg": {
+      "x": [
+       [
+        0,
+        50
+       ]
+      ],
+      "y": [
+       [
+        0,
+        0
+       ]
+      ],
+      "z": [
+       [
+        0,
+        0
+       ]
+      ]
+     }
+    },
+    "ring.02.R": {
+     "rotation_euler_deg": {
+      "x": [
+       [
+        0,
+        78
+       ]
+      ],
+      "y": [
+       [
+        0,
+        0
+       ]
+      ],
+      "z": [
+       [
+        0,
+        0
+       ]
+      ]
+     }
+    },
+    "ring.03.L": {
+     "rotation_euler_deg": {
+      "x": [
+       [
+        0,
+        35
+       ]
+      ],
+      "y": [
+       [
+        0,
+        0
+       ]
+      ],
+      "z": [
+       [
+        0,
+        0
+       ]
+      ]
+     }
+    },
+    "ring.03.R": {
+     "rotation_euler_deg": {
+      "x": [
+       [
+        0,
+        54.6
+       ]
+      ],
+      "y": [
+       [
+        0,
+        0
+       ]
+      ],
+      "z": [
+       [
+        0,
+        0
+       ]
+      ]
+     }
+    },
+    "pinky.01.L": {
+     "rotation_euler_deg": {
+      "x": [
+       [
+        0,
+        40
+       ]
+      ],
+      "y": [
+       [
+        0,
+        0
+       ]
+      ],
+      "z": [
+       [
+        0,
+        0
+       ]
+      ]
+     }
+    },
+    "pinky.01.R": {
+     "rotation_euler_deg": {
+      "x": [
+       [
+        0,
+        62.4
+       ]
+      ],
+      "y": [
+       [
+        0,
+        0
+       ]
+      ],
+      "z": [
+       [
+        0,
+        0
+       ]
+      ]
+     }
+    },
+    "pinky.02.L": {
+     "rotation_euler_deg": {
+      "x": [
+       [
+        0,
+        50
+       ]
+      ],
+      "y": [
+       [
+        0,
+        0
+       ]
+      ],
+      "z": [
+       [
+        0,
+        0
+       ]
+      ]
+     }
+    },
+    "pinky.02.R": {
+     "rotation_euler_deg": {
+      "x": [
+       [
+        0,
+        78
+       ]
+      ],
+      "y": [
+       [
+        0,
+        0
+       ]
+      ],
+      "z": [
+       [
+        0,
+        0
+       ]
+      ]
+     }
+    },
+    "pinky.03.L": {
+     "rotation_euler_deg": {
+      "x": [
+       [
+        0,
+        35
+       ]
+      ],
+      "y": [
+       [
+        0,
+        0
+       ]
+      ],
+      "z": [
+       [
+        0,
+        0
+       ]
+      ]
+     }
+    },
+    "pinky.03.R": {
+     "rotation_euler_deg": {
+      "x": [
+       [
+        0,
+        54.6
+       ]
+      ],
+      "y": [
+       [
+        0,
+        0
+       ]
+      ],
+      "z": [
+       [
+        0,
+        0
+       ]
+      ]
+     }
+    },
+    "thumb.01.L": {
+     "rotation_euler_deg": {
+      "x": [
+       [
+        0,
+        7.5
+       ]
+      ],
+      "y": [
+       [
+        0,
+        0
+       ]
+      ],
+      "z": [
+       [
+        0,
+        0
+       ]
+      ]
+     }
+    },
+    "thumb.01.R": {
+     "rotation_euler_deg": {
+      "x": [
+       [
+        0,
+        10.5
+       ]
+      ],
+      "y": [
+       [
+        0,
+        0
+       ]
+      ],
+      "z": [
+       [
+        0,
+        0
+       ]
+      ]
+     }
+    },
+    "thumb.02.L": {
+     "rotation_euler_deg": {
+      "x": [
+       [
+        0,
+        20
+       ]
+      ],
+      "y": [
+       [
+        0,
+        0
+       ]
+      ],
+      "z": [
+       [
+        0,
+        0
+       ]
+      ]
+     }
+    },
+    "thumb.02.R": {
+     "rotation_euler_deg": {
+      "x": [
+       [
+        0,
+        28
+       ]
+      ],
+      "y": [
+       [
+        0,
+        0
+       ]
+      ],
+      "z": [
+       [
+        0,
+        0
+       ]
+      ]
+     }
+    },
+    "thumb.03.L": {
+     "rotation_euler_deg": {
+      "x": [
+       [
+        0,
+        20
+       ]
+      ],
+      "y": [
+       [
+        0,
+        0
+       ]
+      ],
+      "z": [
+       [
+        0,
+        0
+       ]
+      ]
+     }
+    },
+    "thumb.03.R": {
+     "rotation_euler_deg": {
+      "x": [
+       [
+        0,
+        28
+       ]
+      ],
+      "y": [
+       [
+        0,
+        0
+       ]
+      ],
+      "z": [
+       [
+        0,
+        0
+       ]
+      ]
+     }
+    }
+   }
+  }
+ ]
+}
