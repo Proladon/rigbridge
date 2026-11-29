@@ -94,21 +94,29 @@ def _build_armature(A, name, collection):
 
 
 def _build_camera(obj, cam_info, collection):
-    bone = obj.data.bones.get(cam_info.get("bone", ""))
-    if bone is None:
+    """Bone camera (looks along the bone, or `matrix` relative to the bone head) or, with bone null, a camera at
+    `matrix` in the armature object's space."""
+    bone_name = cam_info.get("bone")
+    bone = obj.data.bones.get(bone_name) if bone_name else None
+    matrix = cam_info.get("matrix")
+    if (bone_name and bone is None) or (bone is None and not matrix):
         return None
     cd = bpy.data.cameras.new(obj.name + "_camera")
     cd.sensor_fit = "VERTICAL"
     cd.angle_y = math.radians(cam_info.get("fov_deg", 60.0))
-    cd.clip_start = 0.01
+    cd.clip_start = cam_info.get("clip_start", 0.01)
     cam = bpy.data.objects.new(obj.name + "_camera", cd)
     collection.objects.link(cam)
     cam.parent = obj
+    cam.matrix_parent_inverse = Matrix.Identity(4)
+    local = Matrix(matrix) if matrix else Matrix.Rotation(math.radians(90.0), 4, "X")
+    if bone is None:
+        cam.matrix_basis = local
+        return cam
     cam.parent_type = "BONE"
     cam.parent_bone = bone.name
-    cam.matrix_parent_inverse = Matrix.Identity(4)
-    # Bone parenting starts at the bone tail; move back to the head and look along +Y with +Z up.
-    cam.matrix_basis = Matrix.Translation((0.0, -bone.length, 0.0)) @ Matrix.Rotation(math.radians(90.0), 4, "X")
+    # Bone parenting starts at the bone tail; move back to the head.
+    cam.matrix_basis = Matrix.Translation((0.0, -bone.length, 0.0)) @ local
     return cam
 
 

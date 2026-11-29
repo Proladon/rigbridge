@@ -1,5 +1,6 @@
 // Rig (armature) data: plain JSON-able objects so undo/save are trivial.
-// rig = { name, bones: Bone[], ik: IKChain[], camera: {bone, fov} | null }
+// rig = { name, bones: Bone[], ik: IKChain[], camera: Camera | null }
+// Camera = { bone: name|null, fov (vertical deg), near?, matrix?: column-major 4x4 (Blender camera, relative to bone pose / armature) }
 // Bone = { name, parent, head:[x,y,z], tail:[x,y,z], roll (rad), connect, deform, display }
 // IKChain = { name, upper, lower, end, pole:[x,y,z], pin: boneName|null, pinOn: bool }
 import { Matrix4 } from 'three';

@@ -168,10 +168,10 @@ const cubic = (a, b, c, d, t) => {
   return u * u * u * a + 3 * u * u * t * b + 3 * u * t * t * c + t * t * t * d;
 };
 
-function bezierValue(k0, h0, k1, h1, frame) {
-  const v1 = [k0.f, k0.v], v2 = [...h0.hr], v3 = [...h1.hl], v4 = [k1.f, k1.v];
+/** Blender's bezier F-Curve segment: key v1, its right handle v2, the next key's left handle v3, key v4 ([frame, value] each; modified). */
+export function bezierSegment(v1, v2, v3, v4, frame) {
   const eps = 1.1920929e-7;
-  if (Math.abs(v1[1] - v4[1]) < eps && Math.abs(v2[1] - v3[1]) < eps && Math.abs(v3[1] - v4[1]) < eps) return k0.v;
+  if (Math.abs(v1[1] - v4[1]) < eps && Math.abs(v2[1] - v3[1]) < eps && Math.abs(v3[1] - v4[1]) < eps) return v1[1];
   correctBezpart(v1, v2, v3, v4);
   let lo = 0, hi = 1;
   for (let it = 0; it < 48; it++) {
@@ -182,8 +182,10 @@ function bezierValue(k0, h0, k1, h1, frame) {
   return cubic(v1[1], v2[1], v3[1], v4[1], (lo + hi) / 2);
 }
 
+const bezierValue = (k0, h0, k1, h1, frame) => bezierSegment([k0.f, k0.v], [...h0.hr], [...h1.hl], [k1.f, k1.v], frame);
+
 /** Evaluate already-effective keys like Blender (constant extrapolation, cyclic wrap if loop). */
-export function evalKeys(keys, frame, cyclic) {
+export function evalKeys(keys, frame, cyclic, handles = null) {
   const n = keys.length;
   if (!n) return null;
   if (n === 1) return keys[0].v;
@@ -194,19 +196,31 @@ export function evalKeys(keys, frame, cyclic) {
   }
   if (frame <= first.f) return first.v;
   if (frame >= last.f) return last.v;
-  let i = 0;
-  while (i < n - 2 && keys[i + 1].f <= frame) i++;
+  let i = 0, hi = n - 2; // last key at or before `frame`
+  while (i < hi) {
+    const mid = (i + hi + 1) >> 1;
+    if (keys[mid].f <= frame) i = mid;
+    else hi = mid - 1;
+  }
   const k0 = keys[i], k1 = keys[i + 1];
   if (frame === k0.f) return k0.v;
   if (k0.i === 'CONSTANT') return k0.v;
   if (k0.i === 'LINEAR') return k0.v + ((k1.v - k0.v) * (frame - k0.f)) / (k1.f - k0.f);
-  const h = computeHandles(keys, cyclic);
+  const h = handles || computeHandles(keys, cyclic);
   return bezierValue(k0, h[i], k1, h[i + 1], frame);
 }
 
 export function evalCurve(keys, frame, action) {
   const eff = effectiveKeys(keys, action);
   return evalKeys(eff, frame, action.loop && eff.length >= 2);
+}
+
+/** evalCurve() for many frames of the keys as they are now (handles computed once). */
+export function curveSampler(keys, action) {
+  const eff = effectiveKeys(keys, action).slice();
+  const cyclic = action.loop && eff.length >= 2;
+  const handles = eff.length >= 2 ? computeHandles(eff, cyclic) : null;
+  return (frame) => evalKeys(eff, frame, cyclic, handles);
 }
 
 /** Pose = { [bone]: { rot:[x,y,z], loc:[x,y,z] } } — unkeyed channels are 0 (rest). */

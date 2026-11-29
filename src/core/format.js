@@ -11,7 +11,7 @@ export const APP_VERSION = '0.1.0';
 
 export const README = [
   'RigBridge export: a Blender armature (skeleton) plus keyframed actions, already in Blender coordinates. Nothing needs converting except degrees -> radians.',
-  'FASTEST REBUILD: run the reference importer that ships with RigBridge (blender/rigbridge_import.py) inside Blender: import it with runpy and call build("<this file>"). It creates the armature, all actions (with NLA tracks) and, if present, a camera on the camera bone.',
+  'FASTEST REBUILD: run the reference importer that ships with RigBridge (blender/rigbridge_import.py) inside Blender: import it with runpy and call build("<this file>"). It creates the armature, all actions (with NLA tracks) and, if present, the preview camera (see armature.camera.note).',
   'MANUAL REBUILD (if you write your own script):',
   '1. Create an armature object at the world origin with identity transform. In EDIT mode create bones in the listed order: edit_bone.head = head, .tail = tail, .roll = radians(roll_deg), then set .parent and .use_connect, .use_deform = deform.',
   '2. In POSE mode set every pose bone rotation_mode = "XYZ".',
@@ -52,6 +52,19 @@ function exportKeys(keys, action, conv, digits) {
     if (k.i !== 'BEZIER') out.push(k.i);
     return out;
   });
+}
+
+const CAMERA_NOTE = 'Optional preview camera, vertical field of view. Without matrix: at the bone head looking along the bone (+Y) with bone +Z as up. '
+  + 'With matrix (4 rows): the Blender camera object matrix (camera looks along its local -Z, +Y up) relative to the bone pose matrix, or to the armature object when bone is null. clip_start: near clip in meters.';
+
+function cameraOut(c) {
+  return {
+    bone: c.bone,
+    fov_deg: c.fov,
+    ...(c.near != null ? { clip_start: c.near } : {}),
+    ...(c.matrix ? { matrix: [0, 1, 2, 3].map((row) => [0, 1, 2, 3].map((col) => round(c.matrix[col * 4 + row], 6))) } : {}),
+    note: CAMERA_NOTE,
+  };
 }
 
 export function toFile(project) {
@@ -114,7 +127,7 @@ export function toFile(project) {
       bone_count: bones.length,
       bones,
       ik_chains: rig.ik.map((c) => ({ name: c.name, upper: c.upper, lower: c.lower, end: c.end, pole_dir: r(c.pole, 4), pin_to: c.pinOn ? c.pin : null, pin_bone: c.pin })),
-      camera: rig.camera ? { bone: rig.camera.bone, fov_deg: rig.camera.fov, note: 'Optional preview camera: Blender camera looking along the bone (+Y) with bone +Z as up; vertical field of view.' } : null,
+      camera: rig.camera ? cameraOut(rig.camera) : null,
     },
     actions,
   };
@@ -126,6 +139,17 @@ const fail = (msg) => { throw new FormatError(msg); };
 const num = (v, what) => (typeof v === 'number' && Number.isFinite(v) ? v : fail(`${what}: 不是有效數字`));
 const vec = (v, what) => (Array.isArray(v) && v.length === 3 ? v.map((x, i) => num(x, `${what}[${i}]`)) : fail(`${what}: 需要 [x, y, z]`));
 const str = (v, what) => (typeof v === 'string' && v.length ? v : fail(`${what}: 需要文字`));
+
+function cameraIn(c, names) {
+  if (!c || (c.bone == null ? !Array.isArray(c.matrix) : !names.has(c.bone))) return null;
+  const cam = { bone: c.bone ?? null, fov: num(c.fov_deg ?? 60, 'camera.fov_deg') };
+  if (c.clip_start != null) cam.near = num(c.clip_start, 'camera.clip_start');
+  if (c.matrix != null) {
+    if (!Array.isArray(c.matrix) || c.matrix.length !== 4 || !c.matrix.every((r) => Array.isArray(r) && r.length === 4)) fail('camera.matrix: 需要 4x4');
+    cam.matrix = [0, 1, 2, 3].flatMap((col) => [0, 1, 2, 3].map((row) => num(c.matrix[row][col], 'camera.matrix')));
+  }
+  return cam;
+}
 
 export function fromFile(data) {
   if (!data || data.format !== FORMAT) fail('不是 RigBridge 檔案（format 欄位不符）');
@@ -160,7 +184,7 @@ export function fromFile(data) {
       pin: names.has(c.pin_bone) ? c.pin_bone : names.has(c.pin_to) ? c.pin_to : null,
       pinOn: !!c.pin_to,
     })),
-    camera: A.camera && names.has(A.camera.bone) ? { bone: A.camera.bone, fov: num(A.camera.fov_deg ?? 60, 'camera.fov_deg') } : null,
+    camera: cameraIn(A.camera, names),
   });
 
   const actions = (Array.isArray(data.actions) ? data.actions : []).map((a, ai) => {

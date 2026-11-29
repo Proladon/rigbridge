@@ -10,6 +10,8 @@ import { TEMPLATES, newProject, renameBone, deleteBone } from '../core/project.j
 import { GENERATORS, canGenerate, generate } from '../core/generators.js';
 import { newAction, deleteKeysAt, keyFrames, setInterpAt, INTERPS, normFrame } from '../core/anim.js';
 import { toFile, fromFile } from '../core/format.js';
+import { readBlend } from '../core/blendfile.js';
+import { listArmatures, blendToFile } from '../core/blend-import.js';
 import importerSource from '../../blender/rigbridge_import.py?raw';
 
 class Panel {
@@ -238,7 +240,7 @@ export class Properties extends Panel {
     const s = this.store, rig = s.rig;
     if (!rig.camera) return null;
     return section('相機（第一人稱預覽）',
-      f.out('相機骨', () => rig.camera.bone),
+      f.out('相機骨', () => rig.camera.bone ?? '（固定位置）'),
       f.num('垂直 FOV °', () => rig.camera.fov, { begin: () => s.beginEdit(), set: (v) => { rig.camera.fov = Math.min(150, Math.max(5, v)); s.emit('view'); }, end: () => s.endEdit('rig') }, { step: 1, digits: 1 }),
       btn('移除相機', () => s.commit(() => { rig.camera = null; }, 'rig'), { class: 'danger small' }));
   }
@@ -347,16 +349,45 @@ export function agentPrompt(fileName) {
   ].join('\n');
 }
 
+/** Project from a .blend file (asks which armature when there are several); null if cancelled. */
+async function projectFromBlend(file) {
+  const bf = await readBlend(await file.arrayBuffer());
+  const names = listArmatures(bf);
+  if (!names.length) throw new Error('這個 .blend 裡沒有骨架物件');
+  let name = names[0];
+  if (names.length > 1) {
+    const list = names.map((n, i) => `${i + 1}. ${n}`).join('\n');
+    const ans = prompt(`這個 .blend 有 ${names.length} 個骨架，輸入要開啟的編號：\n${list}`, '1');
+    if (ans === null) return null;
+    name = names[Number(ans) - 1];
+    if (!name) throw new Error(`沒有編號 ${ans}`);
+  }
+  const { data, model, warnings, addedKeys } = blendToFile(bf, name);
+  return { project: fromFile(data), model, warnings, addedKeys };
+}
+
 export class TopBar {
   constructor(el, store, viewport) {
     const s = store;
-    const fileOpen = h('input', { type: 'file', accept: '.json,application/json', hidden: true });
+    const fileOpen = h('input', { type: 'file', accept: '.json,.blend,application/json', hidden: true });
     fileOpen.addEventListener('change', async () => {
       const file = fileOpen.files[0];
       fileOpen.value = '';
       if (!file) return;
       try {
+        if (/\.blend\d*$/i.test(file.name)) {
+          const r = await projectFromBlend(file);
+          if (!r) return;
+          s.setProject(r.project);
+          viewport.setModel(r.model);
+          const { rig, actions } = r.project;
+          const extras = [r.model.meshes.length && `${r.model.meshes.length} 個模型`, rig.camera && '相機', rig.ik.length && `${rig.ik.length} 條 IK`].filter(Boolean);
+          toast(`已從 ${file.name} 匯入 ${rig.name}：${rig.bones.length} 根骨頭、${actions.length} 個動作${extras.length ? '、' + extras.join('、') : ''}${r.addedKeys ? `（補了 ${r.addedKeys} 個關鍵影格以貼合 Blender 曲線）` : ''}`);
+          if (r.warnings.length) alert(`${file.name} 有部分內容無法匯入：\n\n• ${r.warnings.join('\n• ')}`);
+          return;
+        }
         s.setProject(fromFile(JSON.parse(await file.text())));
+        viewport.setModel(null);
         toast(`已開啟 ${file.name}`);
       } catch (e) {
         alert(`無法開啟：${e.message}`);
@@ -378,9 +409,9 @@ export class TopBar {
       h('div', { class: 'brand' }, 'RigBridge'),
       nameInput,
       h('div', { class: 'seg' }, modeBtns.pose, modeBtns.rig),
-      h('div', { class: 'group' }, tpl, btn('新專案', () => { if (confirm('建立新專案？目前專案會被取代（可用復原找回）。')) s.setProject(newProject(tpl.value)); })),
+      h('div', { class: 'group' }, tpl, btn('新專案', () => { if (confirm('建立新專案？目前專案會被取代（可用復原找回）。')) { s.setProject(newProject(tpl.value)); viewport.setModel(null); } })),
       h('div', { class: 'group' },
-        btn('開啟…', () => fileOpen.click()),
+        btn('開啟…', () => fileOpen.click(), { title: '開啟 RigBridge JSON，或直接開 Blender .blend（骨架、動作、相機與模型）' }),
         btn('匯出 JSON', () => { download(fileName(), JSON.stringify(toFile(s.project), null, 1)); toast('已匯出，交給 AI 時一併附上匯入腳本'); }, { class: 'primary' }),
         btn('Blender 匯入腳本', () => download('rigbridge_import.py', importerSource, 'text/x-python')),
         btn('複製 AI 指示', async () => {

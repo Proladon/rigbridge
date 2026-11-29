@@ -31,7 +31,7 @@ pnpm dev
 | 走路後半段 | 複製姿勢 → 到半個循環 → 鏡像貼上（Ctrl+Shift+V） |
 | 手指 | 選 hand 骨，用「手指彎曲」滑桿一次彎整組手指 |
 | 骨架編輯 | Tab 切換；點綠色圓點移動頭/尾，可新增子骨、鏡像 .L/.R、對齊 roll |
-| 參考模型 | 載入 GLB（Blender 預設 glTF 匯出即可）對照骨頭位置 |
+| 參考模型 | 開啟 `.blend` 時自動帶入會跟著動的模型；也可以載入 GLB（Blender 預設 glTF 匯出即可）對照骨頭位置 |
 
 ## 交給 AI agent 在 Blender 還原
 
@@ -49,9 +49,19 @@ rb["build"](r"C:/path/xxx.rigbridge.json")
 
 就算 agent 不用這支腳本，JSON 本身也寫了 `README` 與 `conventions`（座標系、單位、插值、循環設定），每根骨頭附 `rest_axes` 和 `rotation_hints`（例如 `thigh.L` 的 `x+` = 腿往後擺），讓 agent 理解每個數字的意義。
 
-### 已有 Blender 骨架？
+### 已有 Blender 檔案？
 
-用 `blender/rigbridge_export_armature.py` 把現有骨架匯出成 RigBridge 檔，在這裡開啟做動畫，再匯回同一副骨架：
+「開啟…」可以直接選 `.blend`，不用開 Blender。會讀出骨架物件（檔案裡有多個時會問要哪一個）、所有驅動它 pose 骨頭的動作、場景相機，以及跟著骨架的模型；Blender 存檔時有勾 Compress 也能讀。
+
+- **模型**：用 Armature 修改器蒙皮的網格會跟著姿勢變形，掛在骨頭上的物件（例如武器）會跟著那根骨頭，顏色取材質的 Base Color。頂點群組模式的 Mask 修改器會依動作開關（可以由自訂屬性的 driver 控制，例如第一人稱動作只顯示手臂）。模型只用來顯示：不存進專案、不寫進匯出的 JSON，重新整理後要再開一次 `.blend`。開關在「參考模型」。
+- **相機**：場景相機變成「相機預覽」，位置（固定或掛在骨頭上）、垂直 FOV、近裁切面都照 Blender。匯出後 `rigbridge_import.py` 會還原同一台相機。
+- **約束**：IK（兩節、Use Tail、可有 pole）、Copy Rotation（世界空間）、Limit Rotation（區域空間）會逐格照 Blender 的算法求出姿勢，烤進 FK 關鍵影格；Blender 的 IK 也會建成 RigBridge 的 IK 鏈，可以繼續拖黃色方塊調整。控制約束 influence 的簡單 driver（讀自訂屬性）也會算。
+- 旋轉一律轉成 XYZ Euler：四元數、軸角、其他 Euler 順序的骨頭都會轉換。
+- 原本的關鍵影格會保留。RigBridge 只有 auto-clamped 曲線，所以只要在任一整數影格和 Blender 差超過 0.05° / 0.05 mm，就自動補關鍵影格；整數影格上的姿勢和 Blender 一致，影格之間則照 RigBridge 的平滑曲線。四元數骨頭、Continuous Acceleration 平滑、easing 曲線或 IK 驅動的骨頭通常會變密。
+- 會跳提示並略過：縮放動畫、Cycles 以外的 F-Curve 修改器、取樣曲線、其他約束與修改器、相機動畫；循環動作的曲線頭尾不一致時也會提示（RigBridge 的循環結尾一定接回開頭姿勢）。
+- 不讀：貼圖、形狀鍵、NLA 時間軸、不是讀自訂屬性的 driver。
+
+也可以在 Blender 裡用 `blender/rigbridge_export_armature.py` 只匯出骨架：
 
 ```python
 import runpy
@@ -66,6 +76,7 @@ rx["export"](r"C:/path/my_rig.rigbridge.json", "Armature")
 - 動作：每根骨頭的 `rotation_euler_deg`（Blender XYZ Euler，**度**）與 `location_m`，每個鍵是 `[frame, value]` 或 `[frame, value, "LINEAR"]`。
 - 插值：預設 BEZIER + AUTO_CLAMPED、F-Curve `auto_smoothing = NONE`；循環動作每條曲線加 Cycles modifier，最後一個鍵等於第一個鍵。
 - IK 鏈只是編輯輔助，匯出的關鍵影格是完整的 FK 資料，Blender 不需要 IK 約束。
+- 相機（`armature.camera`）：沒有 `matrix` 時在骨頭 head、朝骨頭 +Y 看；有 `matrix` 時是 Blender 相機物件的矩陣，相對骨頭的 pose 矩陣，`bone` 為 null 時相對骨架物件。
 
 ## 驗證
 
@@ -75,10 +86,16 @@ App 的曲線計算是照 Blender 的 F-Curve 演算法（auto-clamped 把手、
 $env:BLENDER = "K:\Applications\Blender 5.2\blender.exe"; pnpm verify:blender
 ```
 
+`.blend` 匯入的測試：Blender 先產生測試檔（一般與壓縮存檔，涵蓋四元數 / 軸角 / 其他 Euler 順序、各種把手、全部 easing、Cycles 各模式、靜音曲線、IK + pole + Copy Rotation、driver、蒙皮網格、Mask 修改器、骨頭上的物件與相機），再比對骨頭、F-Curve 求值、匯入後每個動作的姿勢矩陣、模型頂點與相機，並用 `rigbridge_import.py` 重建一次確認相機：
+
+```powershell
+$env:BLENDER = "K:\Applications\Blender 5.2\blender.exe"; pnpm verify:blend
+```
+
 ## 結構
 
 ```
-src/core/   骨架、動畫曲線、IK、產生器、檔案格式（不依賴 DOM，Node 也能跑）
+src/core/   骨架、動畫曲線、IK、產生器、檔案格式、.blend 讀取（不依賴 DOM，Node 也能跑）
 src/ui/     three.js 視窗、面板、時間軸
 blender/    Blender 匯入 / 骨架匯出腳本
 samples/    範例匯出檔（人物、Viewmodel）

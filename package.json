@@ -9,9 +9,11 @@
     "build": "vite build",
     "preview": "vite preview",
     "samples": "node scripts/make-samples.mjs",
-    "verify:blender": "node scripts/make-samples.mjs && node scripts/verify-blender.mjs"
+    "verify:blender": "node scripts/make-samples.mjs && node scripts/verify-blender.mjs",
+    "verify:blend": "node scripts/verify-blend.mjs"
   },
   "dependencies": {
+    "fzstd": "^0.1.1",
     "three": "^0.187.0"
   },
   "devDependencies": {

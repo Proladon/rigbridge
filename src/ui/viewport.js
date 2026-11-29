@@ -1,4 +1,5 @@
-// 3D viewport: bones (Blender-style octahedra), proxy body shapes, IK handles, gizmo, camera preview.
+// 3D viewport: bones (Blender-style octahedra), proxy body shapes, IK handles, gizmo, camera preview,
+// and the model read from a .blend (skinned to the pose).
 // The armature group converts Blender space (Z-up) to three.js (Y-up); everything inside it is Blender space.
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -22,6 +23,8 @@ function octaGeometry() {
   return g;
 }
 const OCTA = octaGeometry();
+const IDENTITY = new THREE.Matrix4();
+const BONE_CAM = new THREE.Matrix4().makeRotationX(Math.PI / 2);
 const OCTA_EDGES = new THREE.EdgesGeometry(OCTA);
 
 const sideColor = (name) => (/(\.|_)L$|Left/.test(name) ? COLORS.boneL : /(\.|_)R$|Right/.test(name) ? COLORS.boneR : COLORS.bone);
@@ -57,6 +60,9 @@ export class Viewport {
     this.scene.add(this.arm);
     this.refRoot = new THREE.Group();
     this.scene.add(this.refRoot);
+    this.modelGroup = new THREE.Group();
+    this.arm.add(this.modelGroup);
+    this.model = null;
 
     this.proxy = new THREE.Object3D();
     this.arm.add(this.proxy);
@@ -93,7 +99,7 @@ export class Viewport {
   onChange(k) {
     if (k.has('rig') || k.has('mode')) this.rebuild();
     else if (k.has('pose') || k.has('sel') || k.has('frame')) this.updatePose();
-    if (k.has('view')) this.applyVisibility();
+    if (k.has('view') || k.has('action') || k.has('anim')) this.applyVisibility();
     if (k.has('project')) this.frameAll();
   }
 
@@ -179,6 +185,100 @@ export class Viewport {
       b.body.visible = v.body;
     }
     this.refRoot.visible = v.ref;
+    const m = this.model;
+    this.modelGroup.visible = v.ref && !!m && m.needs.every((n) => this.bones.has(n));
+    const action = this.store.action?.name;
+    for (const { data, full, masked } of m?.parts || []) {
+      // Mask modifier: on for the actions that enable it; actions made later in RigBridge use its saved state
+      const useMask = !!masked && (m.actions.has(action) ? data.maskActions.has(action) : data.maskDefault);
+      full.visible = !useMask;
+      if (masked) masked.visible = useMask;
+    }
+  }
+
+  /** Model from a .blend (see core/blend-model.js), or null to remove it. Bound to the current rig's rest pose. */
+  setModel(model) {
+    for (const o of [...this.modelGroup.children]) {
+      o.traverse((x) => { x.geometry?.dispose(); if (x.material) [x.material].flat().forEach((mt) => mt.dispose()); });
+      this.modelGroup.remove(o);
+    }
+    this.model = null;
+    if (!model?.meshes.length) return this.applyVisibility();
+    this.arm.updateMatrixWorld(true);
+    const armWorld = this.arm.matrixWorld;
+    const rest = restMatrices(this.store.rig);
+    const bones = new Map();
+    const boneObj = (name) => {
+      if (!bones.has(name)) {
+        const b = new THREE.Bone();
+        b.matrixAutoUpdate = false;
+        this.modelGroup.add(b);
+        bones.set(name, b);
+      }
+      return bones.get(name);
+    };
+    const parts = [];
+    const needs = new Set();
+    for (const data of model.meshes) {
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(data.positions, 3));
+      geo.setIndex(new THREE.BufferAttribute(data.index, 1));
+      geo.computeVertexNormals();
+      if (data.skin) {
+        geo.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(data.skin.index, 4));
+        geo.setAttribute('skinWeight', new THREE.BufferAttribute(data.skin.weight, 4));
+        data.skin.bones.forEach((n) => needs.add(n));
+      } else if (data.bone) needs.add(data.bone);
+      const colors = [...new Set([...data.groups, ...(data.mask?.groups || [])].map((g) => g.color))];
+      const mats = colors.map((c) => new THREE.MeshStandardMaterial({ color: new THREE.Color().setRGB(c[0], c[1], c[2], THREE.LinearSRGBColorSpace), roughness: 0.7 }));
+      const make = (index, groups) => {
+        const g = new THREE.BufferGeometry();
+        for (const [k, a] of Object.entries(geo.attributes)) g.setAttribute(k, a);
+        g.setIndex(new THREE.BufferAttribute(index, 1));
+        for (const gr of groups) g.addGroup(gr.start, gr.count, colors.indexOf(gr.color));
+        let mesh;
+        if (data.skin) {
+          mesh = new THREE.SkinnedMesh(g, mats);
+          // the extra last bone stays at rest: Blender leaves unweighted vertices where they are
+          const sk = [...data.skin.bones.map(boneObj), boneObj('')];
+          const inv = [...data.skin.bones.map((n) => armWorld.clone().multiply(rest.get(n) || new THREE.Matrix4()).invert()), armWorld.clone().invert()];
+          this.modelGroup.add(mesh);
+          mesh.updateMatrixWorld(true);
+          mesh.bind(new THREE.Skeleton(sk, inv), mesh.matrixWorld); // explicit bind matrix: keeps our rest-pose inverses
+          mesh.frustumCulled = false;
+        } else {
+          mesh = new THREE.Mesh(g, mats);
+          mesh.matrixAutoUpdate = false;
+          this.modelGroup.add(mesh);
+        }
+        return mesh;
+      };
+      parts.push({ data, full: make(data.index, data.groups), masked: data.mask ? make(data.mask.index, data.mask.groups) : null });
+    }
+    this.model = { parts, bones, needs: [...needs], actions: new Set(model.actions || []) };
+    this.updatePose();
+    this.applyVisibility();
+  }
+
+  updateModel(W) {
+    const m = this.model;
+    if (!m) return;
+    for (const [name, b] of m.bones) {
+      const w = name && W.get(name);
+      if (w) b.matrix.copy(w);
+      b.matrixWorldNeedsUpdate = true;
+    }
+    for (const { data, full, masked } of m.parts) {
+      if (data.skin) continue;
+      const base = data.bone ? W.get(data.bone) : null;
+      if (data.bone && !base) continue;
+      for (const o of [full, masked]) {
+        if (!o) continue;
+        o.matrix.fromArray(data.matrix);
+        if (base) o.matrix.premultiply(base);
+        o.matrixWorldNeedsUpdate = true;
+      }
+    }
   }
 
   worlds() {
@@ -214,6 +314,7 @@ export class Viewport {
         h.material.color.setHex(s.rigHandle === d.which ? COLORS.sel : COLORS.handle);
       }
     }
+    this.updateModel(W);
     if (!this.drag) this.syncGizmo();
   }
 
@@ -374,12 +475,15 @@ export class Viewport {
     r.clear();
     r.render(this.scene, this.camera);
     const cam = s.rig.camera;
-    if (!cam || !s.view.camPreview || !this.W?.get(cam.bone)) return;
+    const base = cam && (cam.bone ? this.W?.get(cam.bone) : IDENTITY);
+    if (!cam || !s.view.camPreview || !base) return;
     const pw = Math.round(Math.min(w * 0.36, 460)), ph = Math.round(pw * 9 / 16);
     this.pipCam.fov = cam.fov;
+    this.pipCam.near = cam.near ?? 0.01;
     this.pipCam.aspect = pw / ph;
     this.pipCam.updateProjectionMatrix();
-    this.pipCam.matrix.copy(this.W.get(cam.bone)).multiply(new THREE.Matrix4().makeRotationX(Math.PI / 2));
+    // bone cameras without a matrix look along the bone (+Y) with bone +Z up; otherwise the Blender camera matrix
+    this.pipCam.matrix.copy(base).multiply(cam.matrix ? new THREE.Matrix4().fromArray(cam.matrix) : BONE_CAM);
     this.pipCam.matrixWorldNeedsUpdate = true;
     const hidden = [this.grid, this.tc.getHelper(), ...this.handles, ...[...this.bones.values()].map((b) => b.octa)];
     const prev = hidden.map((o) => o.visible);
