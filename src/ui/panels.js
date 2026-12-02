@@ -68,6 +68,7 @@ const HELP = {
   pose: [
     h('b', {}, '動畫模式'), h('br'),
     '點骨頭→拖 gizmo 擺姿勢；黃色方塊＝IK 末端', h('br'),
+    '綠色圓點＝關節，點了直接拖，只有關節會動', h('br'),
     'Shift+點 多選（複製/關鍵/刪除套用全部）', h('br'),
     'R 旋轉 · G 移動 · Q 切換 local/world', h('br'),
     'I 插入關鍵 · Shift+I 全身 · Del 刪除', h('br'),
@@ -113,13 +114,13 @@ export class Properties extends Panel {
         h('h4', {}, '旋轉 (°, Blender XYZ, 相對靜止姿勢)'),
         h('p', { class: 'hint' }, hint),
         ...[0, 1, 2].map((i) => f.num('XYZ'[i], () => s.ch(name).rot[i] * RAD, edit((v) => { s.ch(name).rot[i] = v * DEG; }), { step: 0.5, digits: 2, slider: [-180, 180] })),
-        b.connect ? h('p', { class: 'muted' }, '相連骨頭只能旋轉。') : [
+        b.connect ? h('p', { class: 'hint' }, `相連骨頭：按 G 只移動跟 ${b.parent} 相接的關節，兩端與骨長不變。`) : [
           h('h4', {}, '位置 (m, 骨頭本地軸)'),
           ...[0, 1, 2].map((i) => f.num('XYZ'[i], () => s.ch(name).loc[i], edit((v) => { s.ch(name).loc[i] = v; }), { step: 0.005, digits: 4, slider: [-0.5, 0.5] })),
         ],
         h('div', { class: 'row' },
           btn('重設旋轉', () => s.editPose([name], () => { s.ch(name).rot = [0, 0, 0]; })),
-          b.connect ? null : btn('重設位置', () => s.editPose([name], () => { s.ch(name).loc = [0, 0, 0]; })),
+          btn('重設位置', () => s.editPose([name], () => { s.ch(name).loc = [0, 0, 0]; })),
           btn('插入關鍵 (I)', () => s.keySelected()),
           btn('刪除此骨關鍵', () => s.commit(() => deleteKeysAt(s.action, s.frame, [name]), 'anim'))),
       ),
@@ -465,8 +466,8 @@ export class Transport extends Panel {
       btn('貼上', () => s.pastePose(false), { disabled: !s.clipboard, title: 'Ctrl+V' }),
       btn('鏡像貼上', () => s.pastePose(true), { disabled: !s.clipboard, title: 'Ctrl+Shift+V：左右對調，做走路後半段很方便' }),
       h('span', { class: 'sep' }),
-      tog('旋轉 R', s.gizmoMode === 'rotate', () => { s.gizmoMode = 'rotate'; s.emit('sel'); }),
-      tog('移動 G', s.gizmoMode === 'translate', () => { s.gizmoMode = 'translate'; s.emit('sel'); }),
+      tog('旋轉 R', s.gizmoMode === 'rotate', () => s.setGizmoMode('rotate')),
+      tog('移動 G', s.gizmoMode === 'translate', () => s.setGizmoMode('translate')),
       tog(s.gizmoSpace === 'local' ? 'Local' : 'World', true, () => { s.gizmoSpace = s.gizmoSpace === 'local' ? 'world' : 'local'; s.emit('sel'); }, '切換 gizmo 座標 (Q)'),
     ];
   }

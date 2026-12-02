@@ -171,7 +171,13 @@ export class Viewport {
       return m;
     };
     if (s.mode === 'pose') {
-      for (const c of s.rig.ik) if (validateChain(s.rig, c)) mk(new THREE.BoxGeometry(0.035, 0.035, 0.035), COLORS.ik, { kind: 'ik', chain: c.name });
+      const chains = s.rig.ik.filter((c) => validateChain(s.rig, c));
+      for (const c of chains) mk(new THREE.BoxGeometry(0.035, 0.035, 0.035), COLORS.ik, { kind: 'ik', chain: c.name });
+      // joint dots: grab a connected bone's head (elbow, knee…) to move it; IK ends already have the yellow box
+      const ends = new Set(chains.map((c) => c.end));
+      for (const b of s.rig.bones) {
+        if (b.connect && getBone(s.rig, b.parent)?.parent && !ends.has(b.name)) mk(new THREE.SphereGeometry(Math.min(0.012, boneLength(b) * 0.15), 12, 8), COLORS.handle, { kind: 'joint', bone: b.name });
+      }
     } else {
       mk(new THREE.SphereGeometry(0.012, 12, 8), COLORS.handle, { kind: 'rigHandle', which: 'head' });
       mk(new THREE.SphereGeometry(0.012, 12, 8), COLORS.handle, { kind: 'rigHandle', which: 'tail' });
@@ -307,6 +313,9 @@ export class Viewport {
         const lo = getBone(s.rig, c.lower);
         h.position.set(0, boneLength(lo), 0).applyMatrix4(W.get(c.lower));
         h.material.color.setHex(s.selIK === c.name ? COLORS.ikSel : COLORS.ik);
+      } else if (d.kind === 'joint') {
+        h.position.setFromMatrixPosition(W.get(d.bone));
+        h.material.color.setHex(s.sel === d.bone && s.gizmoMode === 'translate' ? COLORS.sel : COLORS.handle);
       } else {
         const b = s.sel && getBone(s.rig, s.sel);
         h.visible = !!b;
@@ -343,7 +352,7 @@ export class Viewport {
     if (!b) return tc.detach();
     this.W.get(b.name).decompose(p.position, p.quaternion, p.scale);
     p.scale.set(1, 1, 1);
-    tc.setMode(s.gizmoMode === 'translate' && !b.connect ? 'translate' : 'rotate');
+    tc.setMode(s.gizmoMode);
     tc.setSpace(s.gizmoSpace);
     tc.attach(p);
   }
@@ -384,9 +393,9 @@ export class Viewport {
       s.poseEdited([d.chain.upper, d.chain.lower, d.chain.end].filter((n) => ctx.has(n)));
       return;
     }
+    let touched = [s.sel];
     if (this.tc.mode === 'rotate') ctx.setWorldQuat(s.sel, this.proxy.quaternion.clone());
-    else ctx.setWorldHead(s.sel, this.proxy.position.clone());
-    const touched = [s.sel];
+    else touched = ctx.moveHead(s.sel, this.proxy.position.clone());
     for (const { chain, rel } of d.pins) {
       const want = ctx.world(chain.pin).clone().multiply(rel);
       const q = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().extractRotation(want));
@@ -426,13 +435,14 @@ export class Viewport {
     const targets = [...this.handles];
     for (const b of this.bones.values()) targets.push(b.mesh, ...b.body.children);
     const hits = this.raycaster.intersectObjects(targets.filter(visible), false);
-    const rank = { rigHandle: 0, ik: 1, bone: 2, body: 3 };
+    const rank = { rigHandle: 0, ik: 1, joint: 1, bone: 2, body: 3 };
     hits.sort((a, b) => rank[a.object.userData.kind] - rank[b.object.userData.kind] || a.distance - b.distance);
     const s = this.store;
     const hit = hits[0]?.object.userData;
     if (!hit) return e.shiftKey ? null : s.select(null);
     if (hit.kind === 'rigHandle') { s.rigHandle = hit.which; s.emit('sel'); }
     else if (hit.kind === 'ik') s.select(null, hit.chain);
+    else if (hit.kind === 'joint') { s.gizmoMode = 'translate'; s.select(hit.bone); }
     else s.select(hit.bone, null, e.shiftKey);
   }
 

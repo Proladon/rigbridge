@@ -64,8 +64,8 @@ window.addEventListener('keydown', (e) => {
   switch (k) {
     case 'i': return s.keySelected(false);
     case 'I': return s.keySelected(true);
-    case 'r': case 'R': s.gizmoMode = 'rotate'; return s.emit('sel');
-    case 'g': case 'G': s.gizmoMode = 'translate'; return s.emit('sel');
+    case 'r': case 'R': return s.setGizmoMode('rotate');
+    case 'g': case 'G': return s.setGizmoMode('translate');
     case 'q': case 'Q': s.gizmoSpace = s.gizmoSpace === 'local' ? 'world' : 'local'; return s.emit('sel');
   }
 });

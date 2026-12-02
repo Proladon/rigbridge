@@ -4,9 +4,7 @@ import { toFile, fromFile } from '../core/format.js';
 import { evaluatePose, keyPose, curve, normFrame, insertKey } from '../core/anim.js';
 import { getBone, mirrorName, descendants } from '../core/rig.js';
 import { zeroCh, mirrorPose } from '../core/pose.js';
-
 const LS_KEY = 'rigbridge.project.v1';
-
 function loadSaved() {
   try {
     const raw = localStorage.getItem(LS_KEY);
@@ -123,6 +121,10 @@ export class Store {
     const chain = this.selIK && this.rig.ik.find((c) => c.name === this.selIK);
     const names = chain ? [chain.upper, chain.lower, chain.end] : this.sel ? [...this.selMore, this.sel] : null;
     return names && names.filter((n) => getBone(this.rig, n));
+  }
+  setGizmoMode(mode) {
+    this.gizmoMode = mode;
+    this.emit('sel');
   }
   setMode(mode) {
     this.mode = mode;

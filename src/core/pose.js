@@ -2,7 +2,7 @@
 // pose = { [bone]: { rot:[x,y,z] (Blender XYZ euler, radians), loc:[x,y,z] (bone-local, meters) } }
 import { Matrix4, Quaternion, Vector3 } from 'three';
 import { eulerToQuat, quatToEuler, v3 } from './bmath.js';
-import { getBone, restMatrices, inverseRest, boneLength } from './rig.js';
+import { getBone, restMatrices, inverseRest, boneLength, validateChain, childrenOf } from './rig.js';
 
 const ONE = new Vector3(1, 1, 1);
 export const zeroCh = () => ({ rot: [0, 0, 0], loc: [0, 0, 0] });
@@ -94,6 +94,44 @@ export class PoseCtx {
     this.dirty();
   }
   translateWorld(n, delta) { this.setWorldHead(n, this.worldPos(n).add(delta)); }
+
+  /**
+   * Gizmo move that keeps joints attached and bone lengths fixed. Unconnected bones just translate.
+   * IK chain end (wrist, ankle): solve the chain, keep the end's world rotation.
+   * Other connected bone: its head is a joint (elbow, knee…). Only the joint moves: the parent's head and this
+   * bone's tail stay put, so the joint slides on the circle where both lengths still fit (closest point to
+   * `target`); direct children keep their world rotation. A bone whose parent is the root can't move (it would
+   * swing the whole body). Returns the bones changed.
+   */
+  moveHead(n, target) {
+    const b = getBone(this.rig, n);
+    if (!b.connect || !b.parent) { this.setWorldHead(n, target); return [n]; }
+    const ik = this.rig.ik.find((c) => c.end === n && validateChain(this.rig, c));
+    if (ik) { this.solveIK(ik, target, this.worldQuat(n)); return [ik.upper, ik.lower, n]; }
+    const p = b.parent;
+    if (!getBone(this.rig, p).parent) return [];
+    const A = this.worldPos(p), C = this.tailPos(n), E0 = this.worldPos(n);
+    const la = A.distanceTo(E0), lb = E0.distanceTo(C), d = A.distanceTo(C);
+    if (d < 1e-6) return [];
+    const axis = C.clone().sub(A).divideScalar(d);
+    const x = (la * la - lb * lb + d * d) / (2 * d);
+    const r = Math.sqrt(Math.max(0, la * la - x * x));
+    const O = A.clone().addScaledVector(axis, x);
+    const off = (v) => v.clone().sub(O).projectOnPlane(axis);
+    let w = off(target);
+    if (w.lengthSq() < 1e-12) w = off(E0);
+    if (w.lengthSq() < 1e-12) return [];
+    const E = O.clone().addScaledVector(w.normalize(), r);
+    const kids = childrenOf(this.rig, n).map((c) => [c.name, this.worldQuat(c.name)]);
+    const aim = (bone, pivot, from, to) => {
+      const q = new Quaternion().setFromUnitVectors(from.sub(pivot).normalize(), to.clone().sub(pivot).normalize());
+      this.setWorldQuat(bone, q.multiply(this.worldQuat(bone)));
+    };
+    aim(p, A, E0.clone(), E);
+    aim(n, E, this.tailPos(n), C);
+    kids.forEach(([c, q]) => this.setWorldQuat(c, q));
+    return [p, n, ...kids.map(([c]) => c)];
+  }
 
   /** Pole position for a chain: its pole direction follows the rotation of the upper bone's parent. */
   polePos(chain, target) {
