@@ -262,17 +262,16 @@ export function deleteKeysAt(action, frame, bones = null) {
   return n;
 }
 
-/** Move every key at `from` to `to` (for the given bones, or all). Existing keys at `to` are replaced. */
-export function moveKeys(action, from, to, bones = null) {
-  from = normFrame(action, from);
-  to = normFrame(action, to);
-  if (from === to) return;
+/** Shift the picked keys ([{ frame, bones|null }]) together by `delta` frames. Unpicked keys where they land are replaced. */
+export function shiftKeys(action, picks, delta) {
+  if (!delta) return;
   forEachCurve(action, (keys, b) => {
-    if (bones && !bones.includes(b)) return;
-    const k = keys.find((k) => k.f === from);
-    if (!k) return;
-    removeKey(keys, to);
-    k.f = to;
+    const moving = keys.filter((k) => picks.some((p) => normFrame(action, p.frame) === k.f && (!p.bones || p.bones.includes(b))));
+    if (!moving.length) return;
+    for (const k of moving) k.f = normFrame(action, k.f + delta);
+    const landed = new Map(moving.map((k) => [k.f, k])); // two keys landing on one frame (loop end -> start): last wins
+    const kept = keys.filter((k) => !moving.includes(k) && !landed.has(k.f));
+    keys.splice(0, keys.length, ...kept, ...landed.values());
     keys.sort((a, c) => a.f - c.f);
   });
 }

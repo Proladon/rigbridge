@@ -12,9 +12,9 @@ new Outliner($('outliner'), store);
 new Properties($('properties'), store);
 new ActionPanel($('actions'), store);
 new Transport($('transport'), store);
-new Timeline($('timeline'), store);
+const timeline = new Timeline($('timeline'), store);
 store.emit('sel', 'view', 'frame');
-window.rigbridge = { store, viewport }; // handy for debugging from the console
+window.rigbridge = { store, viewport, timeline }; // handy for debugging from the console
 
 // playback
 let last = performance.now(), acc = 0;
@@ -57,7 +57,7 @@ window.addEventListener('keydown', (e) => {
     case 'ArrowDown': handled(); return jumpKey(s, 1);
     case 'Tab': handled(); return s.setMode(s.mode === 'pose' ? 'rig' : 'pose');
     case 'Escape': return s.select(null);
-    case 'Delete': return s.mode === 'pose' && deleteKeys(s);
+    case 'Delete': return s.mode === 'pose' && (timeline.deleteSelected() || deleteKeys(s));
     case 'f': case 'F': return viewport.frameAll();
   }
   if (s.mode !== 'pose') return;

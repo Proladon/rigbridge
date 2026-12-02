@@ -1,15 +1,19 @@
-// Timeline: scrub, see keys (selected bone row + all-bones summary row), drag keys to retime.
-import { keyFrames, moveKeys } from '../core/anim.js';
+// Timeline: scrub on the ruler; in the key rows (selected bones + all-bones summary) click / Shift+click / box-drag
+// to select keys, drag selected keys to retime them together, Delete removes them.
+import { keyFrames, shiftKeys, deleteKeysAt, normFrame } from '../core/anim.js';
 
 const RULER = 22, MARK = 16, ROW = 22;
+const keyId = (row, f) => `${row}:${f}`;
+const parseId = (k) => k.split(':').map(Number);
 
 export class Timeline {
   constructor(canvas, store) {
     this.c = canvas;
     this.store = store;
     this.ctx = canvas.getContext('2d');
+    this.keySel = new Set(); // selected keys as `${rowIndex}:${frame}`
     new ResizeObserver(() => this.draw()).observe(canvas);
-    store.on(() => this.draw());
+    store.on(() => { this.syncSel(); this.draw(); });
     canvas.addEventListener('pointerdown', (e) => this.down(e));
     canvas.addEventListener('pointermove', (e) => this.move(e));
     canvas.addEventListener('pointerup', (e) => this.up(e));
@@ -31,42 +35,98 @@ export class Timeline {
       { y: MARK + RULER + 4 + ROW, label: '全部骨頭', bones: null, frames: keyFrames(s.action) },
     ];
   }
+  /** Loop actions show a closing key at `end` that mirrors frame_start; it can't be selected on its own. */
+  closing(f) { const a = this.store.action; return a.loop && f === a.end; }
+
+  /** Drop selected keys that no longer exist; a changed action or bone selection changes what the rows mean. */
+  syncSel() {
+    const s = this.store, bones = s.targetBones()?.join('|') ?? '';
+    if (s.actionIdx !== this._actionIdx) this.keySel.clear();
+    this._actionIdx = s.actionIdx;
+    const bonesChanged = bones !== this._bones;
+    this._bones = bones;
+    const rows = this.rows();
+    for (const k of [...this.keySel]) {
+      const [i, f] = parseId(k);
+      if ((i === 0 && bonesChanged) || !rows[i].frames.includes(f) || this.closing(f)) this.keySel.delete(k);
+    }
+  }
+  picks() {
+    const rows = this.rows();
+    return [...this.keySel].map((k) => { const [i, f] = parseId(k); return { frame: f, bones: rows[i].bones }; });
+  }
+  /** Delete the selected keys; false when none are selected. */
+  deleteSelected() {
+    const picks = this.picks(), s = this.store;
+    if (!picks.length) return false;
+    this.keySel.clear();
+    s.commit(() => { for (const p of picks) deleteKeysAt(s.action, p.frame, p.bones); }, 'anim');
+    return true;
+  }
 
   hitKey(x, y) {
-    for (const r of this.rows()) {
+    for (const [i, r] of this.rows().entries()) {
       if (y < r.y || y > r.y + ROW) continue;
-      for (const f of r.frames) if (Math.abs(this.fx(f) - x) < 6) return { row: r, frame: f };
+      for (const f of r.frames) if (!this.closing(f) && Math.abs(this.fx(f) - x) < 6) return { row: i, frame: f };
     }
     return null;
   }
+  boxHits(b) {
+    const [x0, x1] = [Math.min(b.x0, b.x1), Math.max(b.x0, b.x1)], [y0, y1] = [Math.min(b.y0, b.y1), Math.max(b.y0, b.y1)];
+    const ids = [];
+    for (const [i, r] of this.rows().entries()) {
+      if (y1 < r.y || y0 > r.y + ROW) continue;
+      for (const f of r.frames) { const x = this.fx(f); if (!this.closing(f) && x >= x0 - 6 && x <= x1 + 6) ids.push(keyId(i, f)); }
+    }
+    return ids;
+  }
 
+  pos(e) { const r = this.c.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; }
   down(e) {
-    const r = this.c.getBoundingClientRect();
-    const x = e.clientX - r.left, y = e.clientY - r.top;
+    const [x, y] = this.pos(e);
     this.c.setPointerCapture(e.pointerId);
-    const a = this.store.action;
-    let hit = y > MARK + RULER ? this.hitKey(x, y) : null;
-    if (hit && a.loop && hit.frame === a.end) hit = null; // closing key mirrors frame_start
-    if (hit) this.drag = { ...hit, to: hit.frame };
-    else { this.scrub = true; this.store.setFrame(this.clampF(this.xf(x))); }
+    if (y <= MARK + RULER) { this.scrub = true; this.store.setFrame(this.clampF(this.xf(x))); return; }
+    const hit = this.hitKey(x, y);
+    if (!hit) { this.box = { x0: x, y0: y, x1: x, y1: y, add: e.shiftKey }; return; }
+    const k = keyId(hit.row, hit.frame);
+    if (e.shiftKey && this.keySel.has(k)) { this.keySel.delete(k); this.draw(); return; }
+    if (!this.keySel.has(k)) { if (!e.shiftKey) this.keySel.clear(); this.keySel.add(k); }
+    this.drag = { frame: hit.frame, delta: 0 };
+    this.draw();
   }
   move(e) {
-    const r = this.c.getBoundingClientRect();
-    const x = e.clientX - r.left;
+    const [x, y] = this.pos(e);
     if (this.scrub) this.store.setFrame(this.clampF(this.xf(x)));
-    else if (this.drag) { this.drag.to = this.clampF(this.xf(x)); this.draw(); }
+    else if (this.drag) { this.drag.delta = this.clampDelta(this.clampF(this.xf(x)) - this.drag.frame); this.draw(); }
+    else if (this.box) { this.box.x1 = x; this.box.y1 = y; this.draw(); }
   }
   up() {
     const s = this.store;
     if (this.drag) {
-      const { frame, to, row } = this.drag;
+      const { frame, delta } = this.drag;
       this.drag = null;
-      if (to !== frame && !(row.bones && !row.bones.length)) s.commit(() => moveKeys(s.action, frame, to, row.bones), 'anim');
-      s.setFrame(to);
+      if (delta) {
+        const picks = this.picks();
+        // remap before commit so syncSel (run on emit) keeps the moved keys selected
+        this.keySel = new Set([...this.keySel].map((k) => { const [i, f] = parseId(k); return keyId(i, normFrame(s.action, f + delta)); }));
+        s.commit(() => shiftKeys(s.action, picks, delta), 'anim');
+      }
+      s.setFrame(frame + delta);
+    } else if (this.box) {
+      const b = this.box;
+      this.box = null;
+      if (!b.add) this.keySel.clear();
+      if (Math.abs(b.x1 - b.x0) < 3 && Math.abs(b.y1 - b.y0) < 3) s.setFrame(this.clampF(this.xf(b.x0))); // plain click: scrub
+      else { for (const k of this.boxHits(b)) this.keySel.add(k); this.draw(); }
     }
     this.scrub = false;
   }
   clampF(f) { const [a, b] = this.range; return Math.round(Math.min(Math.max(f, a), b)); }
+  /** Keep every selected key inside the visible range. */
+  clampDelta(d) {
+    const fs = [...this.keySel].map((k) => parseId(k)[1]), [a, b] = this.range;
+    return Math.min(Math.max(d, a - Math.min(...fs)), b - Math.max(...fs));
+  }
 
   draw() {
     const c = this.c, s = this.store, a = s.action;
@@ -102,16 +162,25 @@ export class Timeline {
       g.fillText(m.name, x + 6, 11);
     }
     // key rows
+    const delta = this.drag?.delta ?? 0;
     for (const [i, row] of this.rows().entries()) {
       g.fillStyle = i === 0 ? '#1b2027' : '#181c22';
       g.fillRect(0, row.y, W, ROW - 2);
       g.fillStyle = '#6b7482';
       g.fillText(row.label, 6, row.y + 15);
       for (const f of row.frames) {
-        const moving = this.drag && this.drag.row.y === row.y && this.drag.frame === f;
-        const closing = a.loop && f === a.end;
-        this.diamond(this.fx(moving ? this.drag.to : f), row.y + ROW / 2 - 1, i === 0 ? '#ffd166' : '#c7ced8', closing ? 0.35 : moving ? 0.6 : 1);
+        const sel = this.keySel.has(keyId(i, f));
+        const color = sel ? '#ff9f43' : i === 0 ? '#ffd166' : '#c7ced8';
+        this.diamond(this.fx(sel ? f + delta : f), row.y + ROW / 2 - 1, color, this.closing(f) ? 0.35 : sel && delta ? 0.7 : 1, sel);
       }
+    }
+    // box select
+    if (this.box) {
+      const b = this.box;
+      g.fillStyle = 'rgba(78, 161, 255, 0.15)';
+      g.strokeStyle = '#4ea1ff';
+      g.fillRect(b.x0, b.y0, b.x1 - b.x0, b.y1 - b.y0);
+      g.strokeRect(b.x0 + 0.5, b.y0 + 0.5, b.x1 - b.x0, b.y1 - b.y0);
     }
     // playhead
     const px = Math.round(this.fx(s.frame)) + 0.5;
@@ -126,11 +195,11 @@ export class Timeline {
     g.fillText(String(s.frame), px, MARK + 11);
   }
 
-  diamond(x, y, color, alpha) {
+  diamond(x, y, color, alpha, selected = false) {
     const g = this.ctx;
     g.globalAlpha = alpha;
     g.fillStyle = color;
-    g.strokeStyle = '#0d0f12';
+    g.strokeStyle = selected ? '#fff' : '#0d0f12';
     g.beginPath(); g.moveTo(x, y - 6); g.lineTo(x + 6, y); g.lineTo(x, y + 6); g.lineTo(x - 6, y); g.closePath();
     g.fill(); g.stroke();
     g.globalAlpha = 1;
