@@ -13,6 +13,7 @@ import { toFile, fromFile } from '../core/format.js';
 import { readBlend } from '../core/blendfile.js';
 import { listArmatures, blendToFile } from '../core/blend-import.js';
 import importerSource from '../../blender/rigbridge_import.py?raw';
+import { updateButton } from './updater.js';
 
 class Panel {
   constructor(el, store) {
@@ -399,6 +400,13 @@ export class TopBar {
     const tpl = h('select', {}, Object.entries(TEMPLATES).map(([k, t]) => h('option', { value: k }, t.label)));
     const modeBtns = { pose: h('button', { onclick: () => s.setMode('pose') }, '動畫'), rig: h('button', { onclick: () => s.setMode('rig') }, '骨架編輯') };
     const fileName = () => `${(s.project.name || 'rig').replace(/[^\w.-]+/g, '_')}.rigbridge.json`;
+    const save = async (name, text, done, type) => {
+      try {
+        if (await download(name, text, type) && done) toast(done);
+      } catch (e) {
+        alert(`無法儲存：${e.message ?? e}`);
+      }
+    };
     const views = [['bones', '骨頭'], ['body', '身體'], ['ref', '參考模型'], ['camPreview', '相機預覽']].map(([k, label]) => {
       const b = h('button', { class: 'toggle', onclick: () => { s.view[k] = !s.view[k]; s.emit('view'); } }, label);
       b.dataset.k = k;
@@ -413,14 +421,15 @@ export class TopBar {
       h('div', { class: 'group' }, tpl, btn('新專案', () => { if (confirm('建立新專案？目前專案會被取代（可用復原找回）。')) { s.setProject(newProject(tpl.value)); viewport.setModel(null); } })),
       h('div', { class: 'group' },
         btn('開啟…', () => fileOpen.click(), { title: '開啟 RigBridge JSON，或直接開 Blender .blend（骨架、動作、相機與模型）' }),
-        btn('匯出 JSON', () => { download(fileName(), JSON.stringify(toFile(s.project), null, 1)); toast('已匯出，交給 AI 時一併附上匯入腳本'); }, { class: 'primary' }),
-        btn('Blender 匯入腳本', () => download('rigbridge_import.py', importerSource, 'text/x-python')),
+        btn('匯出 JSON', () => save(fileName(), JSON.stringify(toFile(s.project), null, 1), '已匯出，交給 AI 時一併附上匯入腳本'), { class: 'primary' }),
+        btn('Blender 匯入腳本', () => save('rigbridge_import.py', importerSource, null, 'text/x-python')),
         btn('複製 AI 指示', async () => {
           try { await navigator.clipboard.writeText(agentPrompt(fileName())); toast('已複製給 AI agent 的指示'); } catch { prompt('複製以下文字：', agentPrompt(fileName())); }
         })),
       h('div', { class: 'group' }, btn('載入參考模型 (GLB)', () => refOpen.click())),
       h('div', { class: 'group' }, ...views),
       h('div', { class: 'group' }, btn('↶', () => s.undo(), { title: '復原 Ctrl+Z' }), btn('↷', () => s.redo(), { title: '重做 Ctrl+Shift+Z' })),
+      ...updateButton(s),
       fileOpen, refOpen,
     );
     const sync = () => {

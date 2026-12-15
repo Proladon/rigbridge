@@ -94,6 +94,15 @@ input[type="checkbox"] { accent-color: var(--accent); }
 .tree-row.dim { color: var(--muted); }
 .tree-row small { color: var(--muted); }
 
+.ver { color: var(--muted); font-size: 12px; position: relative; }
+.ver.has-update { color: var(--accent-2); border-color: var(--accent-2); }
+.ver.has-update::after { content: ""; position: absolute; top: -3px; right: -3px; width: 7px; height: 7px; border-radius: 50%; background: var(--accent-2); }
+.update-bar {
+  position: absolute; top: 10px; right: 10px; z-index: 20; display: flex; align-items: center; gap: 8px;
+  padding: 7px 8px 7px 14px; background: var(--panel-2); border: 1px solid var(--accent-2); border-radius: 8px;
+  box-shadow: 0 6px 20px rgb(0 0 0 / 0.45);
+}
+
 .toast {
   position: fixed; left: 50%; bottom: 150px; transform: translateX(-50%);
   background: #2c3a4d; color: #e8f2ff; padding: 8px 14px; border-radius: 8px; border: 1px solid var(--accent);

@@ -1,5 +1,6 @@
 // Tiny DOM helpers. Panels rebuild only when their structure changes; otherwise `refresh()` updates values
 // (skipping the input the user is typing in).
+import { isTauri } from '@tauri-apps/api/core';
 import { round } from '../core/bmath.js';
 
 export function h(tag, props = {}, ...children) {
@@ -85,13 +86,24 @@ export class Form {
 export const btn = (label, onclick, props = {}) => h('button', { onclick, ...props }, label);
 export const section = (title, ...children) => h('section', { class: 'panel' }, h('h3', {}, title), ...children);
 
-export function download(name, text, type = 'application/json') {
+/** Saves a text file; resolves false when the user cancels the desktop save dialog. */
+export async function download(name, text, type = 'application/json') {
+  if (isTauri()) {
+    // webviews handle <a download> differently per OS, so the desktop app uses a native save dialog
+    const [{ save }, { writeTextFile }] = await Promise.all([import('@tauri-apps/plugin-dialog'), import('@tauri-apps/plugin-fs')]);
+    const ext = name.split('.').pop();
+    const path = await save({ defaultPath: name, filters: [{ name: ext.toUpperCase(), extensions: [ext] }] });
+    if (!path) return false;
+    await writeTextFile(path, text);
+    return true;
+  }
   const url = URL.createObjectURL(new Blob([text], { type }));
   const a = h('a', { href: url, download: name });
   document.body.append(a);
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
+  return true;
 }
 
 export function toast(msg) {
