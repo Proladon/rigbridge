@@ -2,6 +2,7 @@ import './style.css';
 import { Store } from './ui/store.js';
 import { Viewport } from './ui/viewport.js';
 import { Timeline } from './ui/timeline.js';
+import { setupSidePanel } from './ui/sidepanel.js';
 import { Outliner, Properties, ActionPanel, TopBar, Transport, jumpKey, deleteKeys, copyPose } from './ui/panels.js';
 
 const $ = (id) => document.getElementById(id);
@@ -9,6 +10,7 @@ const store = new Store();
 const viewport = new Viewport($('viewport'), store);
 new TopBar($('topbar'), store, viewport);
 new Outliner($('outliner'), store);
+setupSidePanel($('left'));
 new Properties($('properties'), store);
 new ActionPanel($('actions'), store);
 new Transport($('transport'), store);

@@ -17,13 +17,24 @@ body {
   color: var(--text);
   font: 13px/1.45 system-ui, "Segoe UI", "Microsoft JhengHei", sans-serif;
   display: grid;
-  grid-template-columns: 210px 1fr 320px;
+  grid-template-columns: var(--left-w, 210px) 1fr 320px;
   grid-template-rows: auto 1fr auto;
   grid-template-areas: "top top top" "left view right" "bottom bottom bottom";
   overflow: hidden;
 }
 #topbar { grid-area: top; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 6px 10px; background: var(--panel); border-bottom: 1px solid var(--line); }
-#left { grid-area: left; overflow: auto; background: var(--panel); border-right: 1px solid var(--line); }
+#left { grid-area: left; position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; background: var(--panel); border-right: 1px solid var(--line); }
+#outliner { flex: 1; min-height: 0; overflow: auto; }
+#outliner > .panel:first-child h3 { padding-right: 26px; }
+.side-toggle { position: absolute; top: 7px; right: 8px; z-index: 2; padding: 0 5px; font-size: 10px; line-height: 18px; color: var(--muted); }
+.side-toggle:hover { color: var(--text); }
+.side-grip { position: absolute; top: 0; right: 0; bottom: 0; z-index: 3; width: 6px; cursor: col-resize; touch-action: none; }
+.side-grip:hover, body.resizing .side-grip { background: var(--accent); opacity: 0.6; }
+body.resizing { cursor: col-resize; user-select: none; }
+#left.collapsed #outliner { display: none; }
+#left.collapsed .side-toggle { position: static; flex: 1; display: flex; align-items: center; justify-content: flex-start; gap: 6px; color: var(--text); width: 100%; border: 0; border-radius: 0; background: none; writing-mode: vertical-rl; font-size: 12px; letter-spacing: 0.1em; padding: 10px 0; }
+#left.collapsed .side-toggle:hover { background: var(--panel-2); }
+body:not(.resizing) #left.collapsed .side-grip { display: none; }
 #right { grid-area: right; overflow: auto; background: var(--panel); border-left: 1px solid var(--line); }
 #viewport { grid-area: view; position: relative; min-width: 0; min-height: 0; overflow: hidden; }
 #viewport canvas { display: block; }
@@ -112,4 +123,6 @@ input[type="checkbox"] { accent-color: var(--accent); }
 @media (max-width: 900px) {
   body { grid-template-columns: 1fr; grid-template-rows: auto 50vh auto auto auto; grid-template-areas: "top" "view" "bottom" "right" "left"; overflow: auto; }
   #left, #right { border: 0; }
+  .side-grip { display: none; }
+  #left.collapsed .side-toggle { writing-mode: horizontal-tb; text-align: left; padding: 6px 12px; }
 }
