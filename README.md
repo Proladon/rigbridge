@@ -37,7 +37,7 @@ pnpm tauri:build:unsigned
 ### 發版
 
 1. 改版本：`pnpm version patch`（或 `minor` / `major`），會改 `package.json`、commit 並打 `vX.Y.Z` tag。桌面版的版本號直接讀 `package.json`。
-2. `git push --follow-tags`：GitHub Actions（`.github/workflows/release.yml`）會打包 Windows / macOS（Apple Silicon、Intel）/ Linux，建立 **draft** release。
+2. `git push --follow-tags`：GitHub Actions（`.github/workflows/release.yml`）依序打包 Windows（NSIS）/ macOS（通用版 DMG）/ Linux，建立 **draft** release。三個平台一個接一個跑，因為它們共用同一份 `latest.json`，同時上傳會互相覆蓋。沒設私鑰 secret、pubkey 還是佔位字串、或 tag 和 `package.json` 版本不一致時，會直接失敗。
 3. 到 GitHub Releases 檢查後按 Publish。**沒 publish 之前，已安裝的 app 看不到這次更新**（更新來源是 `releases/latest/download/latest.json`，會略過 draft 與 pre-release）。
 
 更新檔用金鑰簽章，第一次設定：
@@ -47,10 +47,10 @@ pnpm tauri signer generate -w "$HOME\.tauri\rigbridge.key"
 ```
 
 - 公鑰（`rigbridge.key.pub` 的內容）填進 `src-tauri/tauri.conf.json` 的 `plugins.updater.pubkey`。
-- 私鑰內容與密碼設成 repo secrets：`TAURI_SIGNING_PRIVATE_KEY`、`TAURI_SIGNING_PRIVATE_KEY_PASSWORD`。
+- 私鑰內容設成 repo secret `TAURI_SIGNING_PRIVATE_KEY`；有設密碼的話再加 `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`。
 - **私鑰要備份**，遺失後已安裝的版本就再也收不到更新。
 
-安裝檔沒有程式碼簽章：Windows 第一次執行會出現 SmartScreen（「其他資訊 → 仍要執行」）；macOS 會說「已損毀」，要先執行 `xattr -cr /Applications/RigBridge.app`。Linux 只有 AppImage 能自動更新。
+安裝檔沒有程式碼簽章：Windows 第一次執行會出現 SmartScreen（「其他資訊 → 仍要執行」）；macOS 是 ad-hoc 簽署、沒經過 Apple 公證，第一次開啟要到「系統設定 → 隱私權與安全性」按「強制打開」。Linux 只有 AppImage 能自動更新。
 
 ## 基本操作
 
