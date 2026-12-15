@@ -7,3 +7,6 @@ __pycache__/
 .DS_Store
 package-lock.json
 tests/out/
+# updater signing keys never belong in the repo
+*.key
+*.key.pub

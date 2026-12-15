@@ -9,15 +9,23 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
+    "tauri": "tauri",
+    "tauri:build:unsigned": "tauri build --config src-tauri/tauri.nosign.conf.json",
     "samples": "node scripts/make-samples.mjs",
     "verify:blender": "node scripts/make-samples.mjs && node scripts/verify-blender.mjs",
     "verify:blend": "node scripts/verify-blend.mjs"
   },
   "dependencies": {
+    "@tauri-apps/api": "^2.13.0",
+    "@tauri-apps/plugin-dialog": "~2.9.0",
+    "@tauri-apps/plugin-fs": "~2.8.0",
+    "@tauri-apps/plugin-process": "~2.4.0",
+    "@tauri-apps/plugin-updater": "~2.14.1",
     "fzstd": "^0.1.1",
     "three": "^0.187.0"
   },
   "devDependencies": {
+    "@tauri-apps/cli": "^2.13.1",
     "vite": "^8.3.8"
   }
 }

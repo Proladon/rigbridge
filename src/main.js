@@ -15,6 +15,7 @@ new Transport($('transport'), store);
 const timeline = new Timeline($('timeline'), store);
 store.emit('sel', 'view', 'frame');
 window.rigbridge = { store, viewport, timeline }; // handy for debugging from the console
+window.addEventListener('pagehide', () => store.saveNow()); // don't lose the last edit to the autosave debounce
 
 // playback
 let last = performance.now(), acc = 0;
