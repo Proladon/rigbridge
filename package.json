@@ -1,7 +1,7 @@
 {
   "name": "rigbridge",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.1.1",
   "packageManager": "pnpm@11.28.9",
   "type": "module",
   "description": "Game rigging & animation authoring tool that exports AI-readable data for rebuilding in Blender",
