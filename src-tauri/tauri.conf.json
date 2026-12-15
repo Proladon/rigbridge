@@ -1,0 +1,57 @@
+{
+  "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
+  "productName": "RigBridge",
+  "version": "../package.json",
+  "identifier": "com.proladon.rigbridge",
+  "build": {
+    "frontendDist": "../dist",
+    "devUrl": "http://localhost:5391",
+    "beforeDevCommand": "pnpm dev",
+    "beforeBuildCommand": "pnpm build"
+  },
+  "app": {
+    "windows": [
+      {
+        "title": "RigBridge",
+        "width": 1440,
+        "height": 900,
+        "minWidth": 900,
+        "minHeight": 600,
+        "center": true,
+        "resizable": true
+      }
+    ],
+    "security": {
+      "csp": null
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": "all",
+    "createUpdaterArtifacts": true,
+    "category": "GraphicsAndDesign",
+    "shortDescription": "Game rigging & animation authoring tool",
+    "macOS": {
+      "signingIdentity": "-"
+    },
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ]
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEY3NDZDRTBDODBGMTdFMzIKUldReWZ2R0FETTVHOXczQURVWlR0djV3bXlyTzl1OE9kMVROeDlwRGgzSmx6aVNNWmpVMFN1STcK",
+      "endpoints": [
+        "https://github.com/Proladon/rigbridge/releases/latest/download/latest.json"
+      ],
+      "requireSignedVersion": true,
+      "windows": {
+        "installMode": "passive"
+      }
+    }
+  }
+}

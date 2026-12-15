@@ -17,6 +17,41 @@ pnpm dev
 
 打開 http://localhost:5391（固定 port，被占用時會直接報錯而不是換 port）。專案會自動存在瀏覽器裡；正式保存請用「匯出 JSON」。
 
+### 桌面版（Tauri 2）
+
+需要 [Rust](https://rustup.rs/)。第一次編譯要幾分鐘。
+
+```powershell
+pnpm tauri dev
+```
+
+```powershell
+pnpm tauri:build:unsigned
+```
+
+- 本機打包用 `tauri:build:unsigned`（不產生更新檔，不需要簽章私鑰）；安裝檔在 `src-tauri/target/release/bundle/`。
+- 桌面版的自動存檔和瀏覽器版（localhost:5391）是分開的，舊專案請先在瀏覽器「匯出 JSON」，再到桌面版「開啟…」。
+- 匯出時會跳出存檔對話框。
+- 右上角的版本號可以檢查更新；啟動後也會自動檢查一次，有新版時跳出提示，按「更新並重新啟動」即可。
+
+### 發版
+
+1. 改版本：`pnpm version patch`（或 `minor` / `major`），會改 `package.json`、commit 並打 `vX.Y.Z` tag。桌面版的版本號直接讀 `package.json`。
+2. `git push --follow-tags`：GitHub Actions（`.github/workflows/release.yml`）依序打包 Windows（NSIS）/ macOS（通用版 DMG）/ Linux，建立 **draft** release。三個平台一個接一個跑，因為它們共用同一份 `latest.json`，同時上傳會互相覆蓋。沒設私鑰 secret、pubkey 還是佔位字串、或 tag 和 `package.json` 版本不一致時，會直接失敗。
+3. 到 GitHub Releases 檢查後按 Publish。**沒 publish 之前，已安裝的 app 看不到這次更新**（更新來源是 `releases/latest/download/latest.json`，會略過 draft 與 pre-release）。
+
+更新檔用金鑰簽章，第一次設定：
+
+```powershell
+pnpm tauri signer generate -w "$HOME\.tauri\rigbridge.key"
+```
+
+- 公鑰（`rigbridge.key.pub` 的內容）填進 `src-tauri/tauri.conf.json` 的 `plugins.updater.pubkey`。
+- 私鑰內容設成 repo secret `TAURI_SIGNING_PRIVATE_KEY`；有設密碼的話再加 `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`。
+- **私鑰要備份**，遺失後已安裝的版本就再也收不到更新。
+
+安裝檔沒有程式碼簽章：Windows 第一次執行會出現 SmartScreen（「其他資訊 → 仍要執行」）；macOS 是 ad-hoc 簽署、沒經過 Apple 公證，第一次開啟要到「系統設定 → 隱私權與安全性」按「強制打開」。Linux 只有 AppImage 能自動更新。
+
 ## 基本操作
 
 | 動作 | 方式 |
@@ -96,7 +131,8 @@ $env:BLENDER = "K:\Applications\Blender 5.2\blender.exe"; pnpm verify:blend
 
 ```
 src/core/   骨架、動畫曲線、IK、產生器、檔案格式、.blend 讀取（不依賴 DOM，Node 也能跑）
-src/ui/     three.js 視窗、面板、時間軸
+src/ui/     three.js 視窗、面板、時間軸、桌面版更新（updater.js）
+src-tauri/  Tauri 2 桌面殼（設定、權限、圖示）
 blender/    Blender 匯入 / 骨架匯出腳本
 samples/    範例匯出檔（人物、Viewmodel）
 tests/      Blender 一致性驗證

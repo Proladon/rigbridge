@@ -13,6 +13,7 @@ import { toFile, fromFile } from '../core/format.js';
 import { readBlend } from '../core/blendfile.js';
 import { listArmatures, blendToFile } from '../core/blend-import.js';
 import importerSource from '../../blender/rigbridge_import.py?raw';
+import { updateButton } from './updater.js';
 
 class Panel {
   constructor(el, store) {
@@ -22,9 +23,11 @@ class Panel {
     store.on(() => this.update());
   }
   update() {
-    const k = this.structure();
-    if (k !== this.key) {
+    // Undo/redo and setProject swap in a new project object; render() closures hold the old one, so rebuild.
+    const k = this.structure(), p = this.store.project;
+    if (k !== this.key || p !== this.project) {
       this.key = k;
+      this.project = p;
       this.form = new Form();
       this.el.replaceChildren(...this.render(this.form).flat().filter(Boolean));
     } else this.form.refresh();
@@ -401,6 +404,13 @@ export class TopBar {
     const safe = (n) => n.replace(/[^\w.-]+/g, '_');
     const fileName = () => `${safe(s.project.name || 'rig')}.rigbridge.json`;
     const actionFileName = () => `${safe(s.project.name || 'rig')}_${safe(s.action.name)}.rigbridge.json`;
+    const save = async (name, text, done, type) => {
+      try {
+        if (await download(name, text, type) && done) toast(done);
+      } catch (e) {
+        alert(`無法儲存：${e.message ?? e}`);
+      }
+    };
     const views = [['bones', '骨頭'], ['body', '身體'], ['ref', '參考模型'], ['camPreview', '相機預覽']].map(([k, label]) => {
       const b = h('button', { class: 'toggle', onclick: () => { s.view[k] = !s.view[k]; s.emit('view'); } }, label);
       b.dataset.k = k;
@@ -415,18 +425,17 @@ export class TopBar {
       h('div', { class: 'group' }, tpl, btn('新專案', () => { if (confirm('建立新專案？目前專案會被取代（可用復原找回）。')) { s.setProject(newProject(tpl.value)); viewport.setModel(null); } })),
       h('div', { class: 'group' },
         btn('開啟…', () => fileOpen.click(), { title: '開啟 RigBridge JSON，或直接開 Blender .blend（骨架、動作、相機與模型）' }),
-        btn('匯出 JSON', () => { download(fileName(), JSON.stringify(toFile(s.project), null, 1)); toast('已匯出，交給 AI 時一併附上匯入腳本'); }, { class: 'primary' }),
-        btn('匯出目前 Action', () => {
-          download(actionFileName(), JSON.stringify(toFile({ ...s.project, actions: [s.action] }), null, 1));
-          toast(`已匯出 ${s.action.name}（含骨架）`);
-        }, { title: '只匯出目前選取的動作，骨架資料仍保留以便匯入' }),
-        btn('Blender 匯入腳本', () => download('rigbridge_import.py', importerSource, 'text/x-python')),
+        btn('匯出 JSON', () => save(fileName(), JSON.stringify(toFile(s.project), null, 1), '已匯出，交給 AI 時一併附上匯入腳本'), { class: 'primary' }),
+        btn('匯出目前 Action', () => save(actionFileName(), JSON.stringify(toFile({ ...s.project, actions: [s.action] }), null, 1), `已匯出 ${s.action.name}（含骨架）`),
+          { title: '只匯出目前選取的動作，骨架資料仍保留以便匯入' }),
+        btn('Blender 匯入腳本', () => save('rigbridge_import.py', importerSource, null, 'text/x-python')),
         btn('複製 AI 指示', async () => {
           try { await navigator.clipboard.writeText(agentPrompt(fileName())); toast('已複製給 AI agent 的指示'); } catch { prompt('複製以下文字：', agentPrompt(fileName())); }
         })),
       h('div', { class: 'group' }, btn('載入參考模型 (GLB)', () => refOpen.click())),
       h('div', { class: 'group' }, ...views),
       h('div', { class: 'group' }, btn('↶', () => s.undo(), { title: '復原 Ctrl+Z' }), btn('↷', () => s.redo(), { title: '重做 Ctrl+Shift+Z' })),
+      ...updateButton(s),
       fileOpen, refOpen,
     );
     const sync = () => {

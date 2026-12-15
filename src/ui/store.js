@@ -49,9 +49,15 @@ export class Store {
 
   scheduleSave() {
     clearTimeout(this._saveT);
-    this._saveT = setTimeout(() => {
-      try { localStorage.setItem(LS_KEY, JSON.stringify(toFile(this.project))); } catch { /* storage unavailable */ }
-    }, 600);
+    this._saveT = setTimeout(() => this.saveNow(), 600);
+  }
+
+  /** Flushes a pending autosave (before closing or installing an update). */
+  saveNow() {
+    if (this._saveT == null) return;
+    clearTimeout(this._saveT);
+    this._saveT = null;
+    try { localStorage.setItem(LS_KEY, JSON.stringify(toFile(this.project))); } catch { /* storage unavailable */ }
   }
 
   // ---------- undo ----------
