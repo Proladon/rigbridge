@@ -80,6 +80,7 @@ export function blendToFile(bf, objectName) {
     .sort((a, b) => (b.offset === active) - (a.offset === active))
     .map((act) => convertAction(act, ctx))
     .filter(Boolean);
+  connectTouching(bones, converted, warn);
 
   const model = readModel(bf, ob, {
     bones, boneLength, warn,
@@ -120,6 +121,28 @@ function readBones(bf, arm) {
   };
   walk(arm.get('bonebase'), null);
   return out;
+}
+
+const TOUCH_TOL = 1e-4;
+
+/**
+ * Mark bones connected when Blender left "Connected" off but the head already sits on the parent's tail
+ * (elbow, knee…), so they get joint handles. Only when no action keys their location: connected bones
+ * have none. The head is snapped onto the tail (Blender does the same), a move under TOUCH_TOL.
+ */
+function connectTouching(bones, converted, warn) {
+  const byName = new Map(bones.map((b) => [b.name, b]));
+  const located = new Set(converted.flatMap(({ file }) => Object.keys(file.bones).filter((n) => file.bones[n].location_m)));
+  const joined = [];
+  for (const b of bones) {
+    const p = b.parent && byName.get(b.parent);
+    if (b.connect || !p || located.has(b.name)) continue;
+    if (Math.hypot(...b.head.map((v, i) => v - p.tail[i])) > TOUCH_TOL) continue;
+    b.connect = true;
+    b.head = [...p.tail];
+    joined.push(b.name);
+  }
+  if (joined.length) warn(`這些骨頭的頭已貼在父骨頭尾端，匯入時設為相連：${joined.join('、')}`);
 }
 
 function currentScene(bf) {
