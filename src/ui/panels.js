@@ -23,9 +23,11 @@ class Panel {
     store.on(() => this.update());
   }
   update() {
-    const k = this.structure();
-    if (k !== this.key) {
+    // Undo/redo and setProject swap in a new project object; render() closures hold the old one, so rebuild.
+    const k = this.structure(), p = this.store.project;
+    if (k !== this.key || p !== this.project) {
       this.key = k;
+      this.project = p;
       this.form = new Form();
       this.el.replaceChildren(...this.render(this.form).flat().filter(Boolean));
     } else this.form.refresh();
